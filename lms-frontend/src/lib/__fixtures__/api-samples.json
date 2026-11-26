@@ -1,0 +1,1982 @@
+{
+  "staff1:/dashboard/me": {
+    "balances": [
+      {
+        "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+        "leaveTypeName": "Casual Leave",
+        "isWfh": false,
+        "year": 2026,
+        "allocated": 12,
+        "used": 5,
+        "pending": 1,
+        "available": 6,
+        "monthlyLimit": null
+      },
+      {
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "isWfh": false,
+        "year": 2026,
+        "allocated": 15,
+        "used": 0,
+        "pending": 0,
+        "available": 15,
+        "monthlyLimit": null
+      },
+      {
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "isWfh": false,
+        "year": 2026,
+        "allocated": 8,
+        "used": 1,
+        "pending": 0,
+        "available": 7,
+        "monthlyLimit": null
+      }
+    ],
+    "upcomingLeaves": [
+      {
+        "id": "676dbb19-b983-4f0a-8ccc-a60070d4f1d9",
+        "kind": "leave",
+        "leaveTypeName": "Casual Leave",
+        "startDate": "2026-11-27",
+        "endDate": "2026-11-30",
+        "portion": "full"
+      },
+      {
+        "id": "7cf2aeb9-ff88-4262-8602-82a0963ea980",
+        "kind": "leave",
+        "leaveTypeName": "Casual Leave",
+        "startDate": "2026-12-01",
+        "endDate": "2026-12-01",
+        "portion": "full"
+      },
+      {
+        "id": "154f4812-5edc-4ca2-bde6-0948fa4bf3ae",
+        "kind": "leave",
+        "leaveTypeName": "Sick Leave",
+        "startDate": "2026-12-03",
+        "endDate": "2026-12-03",
+        "portion": "full"
+      }
+    ],
+    "pendingRequests": {
+      "count": 1,
+      "items": [
+        {
+          "id": "d30a0fc7-734b-45e4-8abf-0d29b3a5be7d",
+          "reason": "[seed-demo:pending] Upcoming personal errand (pending)",
+          "spanDays": 1,
+          "countedDays": "1",
+          "createdAt": "2026-11-26T05:40:56.149Z",
+          "segments": [
+            {
+              "id": "d7134382-bb87-49cb-9343-9458d21dc510",
+              "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+              "leaveTypeName": "Casual Leave",
+              "isWfh": false,
+              "startDate": "2026-12-04",
+              "endDate": "2026-12-04",
+              "portion": "full",
+              "countedDays": "1"
+            }
+          ]
+        }
+      ]
+    },
+    "upcomingHolidays": [
+      {
+        "id": "28d1b22c-e919-442f-b828-6ae9506de193",
+        "name": "Christmas",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "staff1:/me/balances?year=2026": {
+    "year": 2026,
+    "items": [
+      {
+        "leaveTypeId": "fba66ea3-8c22-4a6b-bba8-98d3b2bc36c3",
+        "leaveTypeName": "Causal Leave",
+        "isWfh": false,
+        "deductsBalance": true,
+        "allocated": "0",
+        "used": "0",
+        "pending": "0",
+        "available": "0",
+        "monthlyLimit": null,
+        "usedThisMonth": null
+      },
+      {
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "isWfh": false,
+        "deductsBalance": true,
+        "allocated": "15",
+        "used": "0",
+        "pending": "0",
+        "available": "15",
+        "monthlyLimit": null,
+        "usedThisMonth": null
+      },
+      {
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "isWfh": false,
+        "deductsBalance": true,
+        "allocated": "8",
+        "used": "1",
+        "pending": "0",
+        "available": "7",
+        "monthlyLimit": null,
+        "usedThisMonth": null
+      },
+      {
+        "leaveTypeId": "15fc3ccd-4c84-4801-b180-85f37c521089",
+        "leaveTypeName": "Work From Home",
+        "isWfh": true,
+        "deductsBalance": false,
+        "allocated": null,
+        "used": null,
+        "pending": null,
+        "available": null,
+        "monthlyLimit": "2",
+        "usedThisMonth": "0"
+      }
+    ]
+  },
+  "staff1:/leave-requests/mine?limit=50": {
+    "items": [
+      {
+        "id": "d30a0fc7-734b-45e4-8abf-0d29b3a5be7d",
+        "reason": "[seed-demo:pending] Upcoming personal errand (pending)",
+        "status": "pending",
+        "spanDays": 1,
+        "countedDays": "1",
+        "createdAt": "2026-11-26T05:40:56.149Z",
+        "decidedAt": null,
+        "decisionComment": null,
+        "decidedBy": null,
+        "segments": [
+          {
+            "id": "d7134382-bb87-49cb-9343-9458d21dc510",
+            "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+            "leaveTypeName": "Casual Leave",
+            "isWfh": false,
+            "startDate": "2026-12-04",
+            "endDate": "2026-12-04",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "pending",
+            "decidedAt": null,
+            "decisionComment": null
+          }
+        ]
+      },
+      {
+        "id": "81c543db-2a5a-4220-bf92-6895950db678",
+        "reason": "[seed-demo:rejected] Extended break (rejected)",
+        "status": "rejected",
+        "spanDays": 1,
+        "countedDays": "1",
+        "createdAt": "2026-11-26T05:40:55.475Z",
+        "decidedAt": "2026-11-26T05:40:55.474Z",
+        "decisionComment": null,
+        "decidedBy": "Harry HR Admin",
+        "segments": [
+          {
+            "id": "7c4af381-87fb-4e58-84ac-368ef99b662a",
+            "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+            "leaveTypeName": "Earned Leave",
+            "isWfh": false,
+            "startDate": "2026-12-03",
+            "endDate": "2026-12-03",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "rejected",
+            "decidedAt": "2026-11-26T05:40:55.552Z",
+            "decisionComment": "Release freeze week"
+          }
+        ]
+      },
+      {
+        "id": "3b5eeef8-0d17-4294-870c-c2075f22471e",
+        "reason": "[seed-demo:partially_approved] Personal & medical split (partially approved)",
+        "status": "partially_approved",
+        "spanDays": 2,
+        "countedDays": "2",
+        "createdAt": "2026-11-26T05:40:54.686Z",
+        "decidedAt": "2026-11-26T05:40:54.685Z",
+        "decisionComment": null,
+        "decidedBy": "Harry HR Admin",
+        "segments": [
+          {
+            "id": "7cf2aeb9-ff88-4262-8602-82a0963ea980",
+            "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+            "leaveTypeName": "Casual Leave",
+            "isWfh": false,
+            "startDate": "2026-12-01",
+            "endDate": "2026-12-01",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "approved",
+            "decidedAt": "2026-11-26T05:40:54.765Z",
+            "decisionComment": "First day approved"
+          },
+          {
+            "id": "893c0371-4e88-408b-9bea-a5a3924bb6bf",
+            "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+            "leaveTypeName": "Sick Leave",
+            "isWfh": false,
+            "startDate": "2026-12-02",
+            "endDate": "2026-12-02",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "rejected",
+            "decidedAt": "2026-11-26T05:40:54.938Z",
+            "decisionComment": "Team coverage needed on second day"
+          }
+        ]
+      },
+      {
+        "id": "f957766a-4d7a-4553-8c47-693b6909214e",
+        "reason": "[seed-demo:approved] Family trip (approved)",
+        "status": "approved",
+        "spanDays": 4,
+        "countedDays": "2",
+        "createdAt": "2026-11-26T05:40:53.683Z",
+        "decidedAt": "2026-11-26T05:40:53.682Z",
+        "decisionComment": null,
+        "decidedBy": "Harry HR Admin",
+        "segments": [
+          {
+            "id": "676dbb19-b983-4f0a-8ccc-a60070d4f1d9",
+            "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+            "leaveTypeName": "Casual Leave",
+            "isWfh": false,
+            "startDate": "2026-11-27",
+            "endDate": "2026-11-30",
+            "portion": "full",
+            "countedDays": "2",
+            "status": "approved",
+            "decidedAt": "2026-11-26T05:40:53.859Z",
+            "decisionComment": "Approved for family trip"
+          }
+        ]
+      },
+      {
+        "id": "1826c681-0cf5-4940-a116-c34a4c7bb03f",
+        "reason": "leave test 3",
+        "status": "partially_approved",
+        "spanDays": 2,
+        "countedDays": "2",
+        "createdAt": "2026-11-24T06:30:09.068Z",
+        "decidedAt": "2026-11-24T06:44:33.366Z",
+        "decisionComment": "Team capacity required on this date",
+        "decidedBy": "Harry HR Admin",
+        "segments": [
+          {
+            "id": "154f4812-5edc-4ca2-bde6-0948fa4bf3ae",
+            "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+            "leaveTypeName": "Sick Leave",
+            "isWfh": false,
+            "startDate": "2026-12-03",
+            "endDate": "2026-12-03",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "approved",
+            "decidedAt": "2026-11-24T06:44:33.366Z",
+            "decisionComment": null
+          },
+          {
+            "id": "ae1b4937-53c1-4810-97dc-7b32c9a2b851",
+            "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+            "leaveTypeName": "Earned Leave",
+            "isWfh": false,
+            "startDate": "2026-12-04",
+            "endDate": "2026-12-04",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "rejected",
+            "decidedAt": "2026-11-24T06:44:33.366Z",
+            "decisionComment": "Team capacity required on this date"
+          }
+        ]
+      },
+      {
+        "id": "ea31f0f4-9a31-4463-baab-83d0788463c5",
+        "reason": "leave test 2",
+        "status": "rejected",
+        "spanDays": 2,
+        "countedDays": "2",
+        "createdAt": "2026-11-24T06:25:31.026Z",
+        "decidedAt": "2026-11-24T06:30:41.534Z",
+        "decisionComment": "not approved",
+        "decidedBy": "Harry HR Admin",
+        "segments": [
+          {
+            "id": "7623f999-b394-4787-a3a2-8e349c2d0554",
+            "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+            "leaveTypeName": "Sick Leave",
+            "isWfh": false,
+            "startDate": "2026-11-30",
+            "endDate": "2026-11-30",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "rejected",
+            "decidedAt": "2026-11-24T06:30:41.534Z",
+            "decisionComment": "not approved"
+          },
+          {
+            "id": "ff6742bd-4bb6-4eed-a5cf-01c0556d8102",
+            "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+            "leaveTypeName": "Earned Leave",
+            "isWfh": false,
+            "startDate": "2026-12-01",
+            "endDate": "2026-12-01",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "rejected",
+            "decidedAt": "2026-11-24T06:30:41.534Z",
+            "decisionComment": "not approved"
+          }
+        ]
+      },
+      {
+        "id": "54c58f0f-f636-415f-9323-a74cb46deaf0",
+        "reason": "leave requests for the rest",
+        "status": "rejected",
+        "spanDays": 1,
+        "countedDays": "1",
+        "createdAt": "2026-11-24T06:24:01.962Z",
+        "decidedAt": "2026-11-24T06:49:46.920Z",
+        "decisionComment": "not approve ,,,",
+        "decidedBy": "Harry HR Admin",
+        "segments": [
+          {
+            "id": "98fb4daa-9227-4a79-a1bb-15a1bef17f39",
+            "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+            "leaveTypeName": "Earned Leave",
+            "isWfh": false,
+            "startDate": "2026-11-25",
+            "endDate": "2026-11-25",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "rejected",
+            "decidedAt": "2026-11-24T06:49:46.920Z",
+            "decisionComment": "not approve ,,,"
+          }
+        ]
+      },
+      {
+        "id": "850541d6-6068-4bc7-8f2a-6239ebb7c81e",
+        "reason": "kkk klkj lkkl jjkl j",
+        "status": "approved",
+        "spanDays": 2,
+        "countedDays": "2",
+        "createdAt": "2026-11-23T06:16:07.503Z",
+        "decidedAt": "2026-11-23T06:17:42.349Z",
+        "decisionComment": null,
+        "decidedBy": "Harry HR Admin",
+        "segments": [
+          {
+            "id": "141d39cc-726b-4b59-afeb-8e5f4b7a70d9",
+            "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+            "leaveTypeName": "Casual Leave",
+            "isWfh": false,
+            "startDate": "2026-11-23",
+            "endDate": "2026-11-24",
+            "portion": "full",
+            "countedDays": "2",
+            "status": "approved",
+            "decidedAt": "2026-11-23T06:17:42.349Z",
+            "decisionComment": null
+          }
+        ]
+      }
+    ],
+    "total": 8,
+    "page": 1,
+    "limit": 50
+  },
+  "staff1:/holidays?year=2026": [
+    {
+      "id": "52cbc031-4708-4005-b7a8-8eeb86bce994",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-01-26T00:00:00.000Z",
+      "name": "Republic Day",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:14.774Z",
+      "updatedAt": "2026-11-26T05:41:09.405Z"
+    },
+    {
+      "id": "f839c919-ffdc-4a91-802a-04b4ee1f25db",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-08-15T00:00:00.000Z",
+      "name": "Independence Day",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:14.938Z",
+      "updatedAt": "2026-11-26T05:41:09.554Z"
+    },
+    {
+      "id": "4fb1c947-b497-4792-a3a8-0d4f27bb5138",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-10-02T00:00:00.000Z",
+      "name": "Gandhi Jayanti",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:15.016Z",
+      "updatedAt": "2026-11-26T05:41:09.636Z"
+    },
+    {
+      "id": "7733d71a-0141-4f00-9295-2f9ded5dbf3b",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-11-11T00:00:00.000Z",
+      "name": "Diwali",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:15.095Z",
+      "updatedAt": "2026-11-26T05:41:09.719Z"
+    },
+    {
+      "id": "28d1b22c-e919-442f-b828-6ae9506de193",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-12-25T00:00:00.000Z",
+      "name": "Christmas",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:15.176Z",
+      "updatedAt": "2026-11-26T05:41:09.803Z"
+    }
+  ],
+  "staff1:/my-team/availability/today": {
+    "date": "2026-11-26",
+    "dayInfo": {
+      "isHoliday": false
+    },
+    "counts": {
+      "onLeave": 0,
+      "wfh": 0,
+      "available": 3,
+      "off": 0,
+      "total": 3
+    },
+    "members": [
+      {
+        "userId": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+        "name": "Maya Engineering Manager",
+        "department": "Engineering",
+        "status": "available"
+      },
+      {
+        "userId": "7d662995-df38-4b0b-b5f9-2b7bdcc510de",
+        "name": "Sara Staff",
+        "department": "Engineering",
+        "status": "available"
+      },
+      {
+        "userId": "764b4220-7a7e-46c0-b015-31d1ac927662",
+        "name": "Steve Staff",
+        "department": "Engineering",
+        "status": "available"
+      }
+    ]
+  },
+  "staff1:/leave-types": [
+    {
+      "id": "fba66ea3-8c22-4a6b-bba8-98d3b2bc36c3",
+      "name": "Causal Leave",
+      "isWfh": false,
+      "deductsBalance": true,
+      "halfDayAllowed": true,
+      "minNoticeDays": 0
+    },
+    {
+      "id": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+      "name": "Earned Leave",
+      "isWfh": false,
+      "deductsBalance": true,
+      "halfDayAllowed": false,
+      "minNoticeDays": 0
+    },
+    {
+      "id": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+      "name": "Sick Leave",
+      "isWfh": false,
+      "deductsBalance": true,
+      "halfDayAllowed": true,
+      "minNoticeDays": 0
+    },
+    {
+      "id": "15fc3ccd-4c84-4801-b180-85f37c521089",
+      "name": "Work From Home",
+      "isWfh": true,
+      "deductsBalance": false,
+      "halfDayAllowed": true,
+      "minNoticeDays": 0
+    }
+  ],
+  "staff1:/notifications/unread-count": {
+    "unreadCount": 5,
+    "count": 5
+  },
+  "staff1:/notifications?limit=25": {
+    "items": [
+      {
+        "id": "b068b98b-c0ac-4c41-b243-b0919c799193",
+        "type": "leave_decided",
+        "title": "Leave Request Decision: Rejected",
+        "body": "Your leave request has been rejected. Details by segment:\n- Leave (2026-12-03 to 2026-12-03, Full Day): Rejected. Reason: Release freeze week",
+        "requestId": "81c543db-2a5a-4220-bf92-6895950db678",
+        "readAt": null,
+        "createdAt": "2026-11-26T05:40:55.710Z"
+      },
+      {
+        "id": "090bf2c2-60c9-4504-825f-590ea8dd6d35",
+        "type": "leave_decided",
+        "title": "Leave Request Decision: Partially Approved",
+        "body": "Your leave request has been partially approved. Details by segment:\n- Leave (2026-12-01 to 2026-12-01, Full Day): Approved\n- Leave (2026-12-02 to 2026-12-02, Full Day): Rejected. Reason: Team coverage needed on second day",
+        "requestId": "3b5eeef8-0d17-4294-870c-c2075f22471e",
+        "readAt": null,
+        "createdAt": "2026-11-26T05:40:55.095Z"
+      },
+      {
+        "id": "f48b33d5-6193-4048-8e9a-645593886e3d",
+        "type": "leave_decided",
+        "title": "Leave Request Decision: Approved",
+        "body": "Your leave request has been approved. Details by segment:\n- Leave (2026-11-27 to 2026-11-30, Full Day): Approved",
+        "requestId": "f957766a-4d7a-4553-8c47-693b6909214e",
+        "readAt": null,
+        "createdAt": "2026-11-26T05:40:54.261Z"
+      },
+      {
+        "id": "c779eb50-7852-47bb-a69c-ecdb64140169",
+        "type": "leave_decided",
+        "title": "Leave Request Decision: Rejected",
+        "body": "Your leave request has been rejected. Details by segment:\n- Leave (2026-11-25 to 2026-11-25, Full Day): Rejected. Reason: not approve ,,,",
+        "requestId": "54c58f0f-f636-415f-9323-a74cb46deaf0",
+        "readAt": "2026-11-25T06:02:05.766Z",
+        "createdAt": "2026-11-24T06:49:47.730Z"
+      },
+      {
+        "id": "3257f194-cf21-4ad5-835a-7a5fff6dc5ee",
+        "type": "leave_decided",
+        "title": "Leave Request Decision: Partially Approved",
+        "body": "Your leave request has been partially approved. Details by segment:\n- Leave (2026-12-03 to 2026-12-03, Full Day): Approved\n- Leave (2026-12-04 to 2026-12-04, Full Day): Rejected. Reason: Team capacity required on this date",
+        "requestId": "1826c681-0cf5-4940-a116-c34a4c7bb03f",
+        "readAt": null,
+        "createdAt": "2026-11-24T06:44:34.661Z"
+      },
+      {
+        "id": "ad9b9e83-17dd-42d9-bd49-b4dd24851c95",
+        "type": "leave_decided",
+        "title": "Leave Request Decision: Rejected",
+        "body": "Your leave request has been rejected. Details by segment:\n- Leave (2026-11-30 to 2026-11-30, Full Day): Rejected. Reason: not approved\n- Leave (2026-12-01 to 2026-12-01, Full Day): Rejected. Reason: not approved",
+        "requestId": "ea31f0f4-9a31-4463-baab-83d0788463c5",
+        "readAt": null,
+        "createdAt": "2026-11-24T06:30:42.615Z"
+      }
+    ],
+    "total": 6,
+    "page": 1,
+    "limit": 25,
+    "totalPages": 1
+  },
+  "manager1:/dashboard/team": {
+    "today": {
+      "date": "2026-11-26",
+      "dayInfo": {
+        "isHoliday": false
+      },
+      "counts": {
+        "onLeave": 0,
+        "wfh": 0,
+        "available": 3,
+        "off": 0,
+        "total": 3
+      },
+      "members": [
+        {
+          "userId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff",
+          "department": "Engineering",
+          "status": "available"
+        },
+        {
+          "userId": "7d662995-df38-4b0b-b5f9-2b7bdcc510de",
+          "name": "Sara Staff",
+          "department": "Engineering",
+          "status": "available"
+        },
+        {
+          "userId": "764b4220-7a7e-46c0-b015-31d1ac927662",
+          "name": "Steve Staff",
+          "department": "Engineering",
+          "status": "available"
+        }
+      ]
+    },
+    "upcoming": [
+      {
+        "member": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff"
+        },
+        "kind": "leave",
+        "startDate": "2026-11-27",
+        "endDate": "2026-11-30",
+        "portion": "full"
+      },
+      {
+        "member": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff"
+        },
+        "kind": "leave",
+        "startDate": "2026-12-01",
+        "endDate": "2026-12-01",
+        "portion": "full"
+      },
+      {
+        "member": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff"
+        },
+        "kind": "leave",
+        "startDate": "2026-12-03",
+        "endDate": "2026-12-03",
+        "portion": "full"
+      }
+    ]
+  },
+  "manager1:/team/availability?from=2026-11-26&to=2026-12-26": {
+    "holidays": [
+      {
+        "date": "2026-12-25",
+        "name": "Christmas"
+      }
+    ],
+    "members": [
+      {
+        "userId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "name": "Sam Staff",
+        "department": "Engineering",
+        "offDates": [
+          "2026-11-28",
+          "2026-11-29",
+          "2026-12-05",
+          "2026-12-06",
+          "2026-12-12",
+          "2026-12-13",
+          "2026-12-19",
+          "2026-12-20",
+          "2026-12-25",
+          "2026-12-26"
+        ],
+        "halfDates": [],
+        "segments": [
+          {
+            "kind": "leave",
+            "startDate": "2026-11-27",
+            "endDate": "2026-11-30",
+            "portion": "full"
+          },
+          {
+            "kind": "leave",
+            "startDate": "2026-12-01",
+            "endDate": "2026-12-01",
+            "portion": "full"
+          },
+          {
+            "kind": "leave",
+            "startDate": "2026-12-03",
+            "endDate": "2026-12-03",
+            "portion": "full"
+          }
+        ]
+      },
+      {
+        "userId": "7d662995-df38-4b0b-b5f9-2b7bdcc510de",
+        "name": "Sara Staff",
+        "department": "Engineering",
+        "offDates": [
+          "2026-11-29",
+          "2026-12-06",
+          "2026-12-13",
+          "2026-12-20",
+          "2026-12-25"
+        ],
+        "halfDates": [
+          "2026-11-28",
+          "2026-12-05",
+          "2026-12-12",
+          "2026-12-19",
+          "2026-12-26"
+        ],
+        "segments": []
+      },
+      {
+        "userId": "764b4220-7a7e-46c0-b015-31d1ac927662",
+        "name": "Steve Staff",
+        "department": "Engineering",
+        "offDates": [
+          "2026-11-29",
+          "2026-12-05",
+          "2026-12-06",
+          "2026-12-13",
+          "2026-12-19",
+          "2026-12-20",
+          "2026-12-25"
+        ],
+        "halfDates": [],
+        "segments": []
+      }
+    ]
+  },
+  "manager1:/team/availability/today": {
+    "date": "2026-11-26",
+    "dayInfo": {
+      "isHoliday": false
+    },
+    "counts": {
+      "onLeave": 0,
+      "wfh": 0,
+      "available": 3,
+      "off": 0,
+      "total": 3
+    },
+    "members": [
+      {
+        "userId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "name": "Sam Staff",
+        "department": "Engineering",
+        "status": "available"
+      },
+      {
+        "userId": "7d662995-df38-4b0b-b5f9-2b7bdcc510de",
+        "name": "Sara Staff",
+        "department": "Engineering",
+        "status": "available"
+      },
+      {
+        "userId": "764b4220-7a7e-46c0-b015-31d1ac927662",
+        "name": "Steve Staff",
+        "department": "Engineering",
+        "status": "available"
+      }
+    ]
+  },
+  "manager1:/notifications?limit=25": {
+    "items": [
+      {
+        "id": "2b561c4c-4b3d-477a-85f5-012dcce7e340",
+        "type": "leave_decided",
+        "title": "Team Member Leave Decision: Sam Staff",
+        "body": "Leave decision for Sam Staff:\n- Leave (2026-12-03 to 2026-12-03, Full Day): Rejected",
+        "requestId": "81c543db-2a5a-4220-bf92-6895950db678",
+        "readAt": null,
+        "createdAt": "2026-11-26T05:40:55.710Z"
+      },
+      {
+        "id": "01928e2f-612a-430d-9e90-27f616887d45",
+        "type": "leave_decided",
+        "title": "Team Member Leave Decision: Sam Staff",
+        "body": "Leave decision for Sam Staff:\n- Leave (2026-12-01 to 2026-12-01, Full Day): Approved\n- Leave (2026-12-02 to 2026-12-02, Full Day): Rejected",
+        "requestId": "3b5eeef8-0d17-4294-870c-c2075f22471e",
+        "readAt": null,
+        "createdAt": "2026-11-26T05:40:55.095Z"
+      },
+      {
+        "id": "a085a076-80ee-42d4-ac47-e5daa543a965",
+        "type": "leave_decided",
+        "title": "Team Member Leave Decision: Sam Staff",
+        "body": "Leave decision for Sam Staff:\n- Leave (2026-11-27 to 2026-11-30, Full Day): Approved",
+        "requestId": "f957766a-4d7a-4553-8c47-693b6909214e",
+        "readAt": null,
+        "createdAt": "2026-11-26T05:40:54.261Z"
+      },
+      {
+        "id": "dbb81aa8-4525-4598-b486-2768f01b6102",
+        "type": "leave_decided",
+        "title": "Team Member Leave Decision: Sam Staff (Standard 5-day)",
+        "body": "Leave decision for Sam Staff (Standard 5-day):\n- Leave (2026-11-25 to 2026-11-25, Full Day): Rejected",
+        "requestId": "54c58f0f-f636-415f-9323-a74cb46deaf0",
+        "readAt": "2026-11-25T06:02:33.517Z",
+        "createdAt": "2026-11-24T06:49:47.730Z"
+      },
+      {
+        "id": "df0e6cb0-238f-4d9c-bc5a-8c31bc383f70",
+        "type": "leave_decided",
+        "title": "Team Member Leave Decision: Sam Staff (Standard 5-day)",
+        "body": "Leave decision for Sam Staff (Standard 5-day):\n- Leave (2026-12-03 to 2026-12-03, Full Day): Approved\n- Leave (2026-12-04 to 2026-12-04, Full Day): Rejected",
+        "requestId": "1826c681-0cf5-4940-a116-c34a4c7bb03f",
+        "readAt": null,
+        "createdAt": "2026-11-24T06:44:34.661Z"
+      },
+      {
+        "id": "06602176-9f07-4c53-ac99-f42435200d48",
+        "type": "leave_decided",
+        "title": "Team Member Leave Decision: Sam Staff (Standard 5-day)",
+        "body": "Leave decision for Sam Staff (Standard 5-day):\n- Leave (2026-11-30 to 2026-11-30, Full Day): Rejected\n- Leave (2026-12-01 to 2026-12-01, Full Day): Rejected",
+        "requestId": "ea31f0f4-9a31-4463-baab-83d0788463c5",
+        "readAt": null,
+        "createdAt": "2026-11-24T06:30:42.615Z"
+      }
+    ],
+    "total": 6,
+    "page": 1,
+    "limit": 25,
+    "totalPages": 1
+  },
+  "hr:/dashboard/hr": {
+    "pendingApprovalsCount": 2,
+    "onLeaveToday": {
+      "leave": 0,
+      "wfh": 0
+    },
+    "headcount": 8,
+    "thisMonth": {
+      "byLeaveType": [
+        {
+          "name": "Casual Leave",
+          "days": 4
+        }
+      ],
+      "byDepartment": [
+        {
+          "department": "Engineering",
+          "days": 4
+        }
+      ]
+    },
+    "requestsLast30Days": {
+      "pending": 2,
+      "approved": 2,
+      "rejected": 4,
+      "cancelled": 1,
+      "partially_approved": 2
+    },
+    "upcomingHolidays": [
+      {
+        "id": "28d1b22c-e919-442f-b828-6ae9506de193",
+        "name": "Christmas",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "hr:/approvals/pending": {
+    "items": [
+      {
+        "id": "d30a0fc7-734b-45e4-8abf-0d29b3a5be7d",
+        "requester": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff",
+          "role": "staff",
+          "department": "Engineering"
+        },
+        "segments": [
+          {
+            "id": "d7134382-bb87-49cb-9343-9458d21dc510",
+            "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+            "leaveTypeName": "Casual Leave",
+            "isWfh": false,
+            "startDate": "2026-12-04",
+            "endDate": "2026-12-04",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "pending",
+            "decidedAt": null,
+            "decisionComment": null
+          }
+        ],
+        "reason": "[seed-demo:pending] Upcoming personal errand (pending)",
+        "spanDays": 1,
+        "countedDays": "1",
+        "createdAt": "2026-11-26T05:40:56.149Z",
+        "createdBy": "Sam Staff"
+      },
+      {
+        "id": "9356ebae-2240-43fd-b82a-375838c5a900",
+        "requester": {
+          "id": "7d662995-df38-4b0b-b5f9-2b7bdcc510de",
+          "name": "Sara Staff",
+          "role": "staff",
+          "department": "Engineering"
+        },
+        "segments": [
+          {
+            "id": "e02e06ea-1fe8-4623-bbdc-980d397356a2",
+            "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+            "leaveTypeName": "Casual Leave",
+            "isWfh": false,
+            "startDate": "2026-12-07",
+            "endDate": "2026-12-07",
+            "portion": "full",
+            "countedDays": "1",
+            "status": "pending",
+            "decidedAt": null,
+            "decisionComment": null
+          }
+        ],
+        "reason": "[seed-demo:staff2-pending] Dentist appointment (pending)",
+        "spanDays": 1,
+        "countedDays": "1",
+        "createdAt": "2026-11-26T05:40:56.631Z",
+        "createdBy": "Sara Staff"
+      }
+    ],
+    "total": 2,
+    "page": 1,
+    "limit": 20
+  },
+  "hr:/users?limit=20&page=1": {
+    "items": [
+      {
+        "id": "ad21b6a2-f659-4874-9015-83f072241ed7",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "email": "staff5@acme.com",
+        "name": "Sean Staff",
+        "role": "staff",
+        "managerId": "c79a7667-4e75-47bb-8178-5f92ebb7db04",
+        "department": "Design & Support",
+        "joiningDate": null,
+        "mustChangePassword": false,
+        "active": true,
+        "createdAt": "2026-11-23T06:04:12.775Z",
+        "updatedAt": "2026-11-26T05:41:07.376Z",
+        "manager": {
+          "id": "c79a7667-4e75-47bb-8178-5f92ebb7db04",
+          "name": "Mohan Design Manager",
+          "email": "manager2@acme.com"
+        }
+      },
+      {
+        "id": "464ea429-ab44-48a0-beb5-96c1666ad17f",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "email": "staff4@acme.com",
+        "name": "Sonia Staff",
+        "role": "staff",
+        "managerId": "c79a7667-4e75-47bb-8178-5f92ebb7db04",
+        "department": "Design & Support",
+        "joiningDate": null,
+        "mustChangePassword": false,
+        "active": true,
+        "createdAt": "2026-11-23T06:04:12.674Z",
+        "updatedAt": "2026-11-26T05:41:07.281Z",
+        "manager": {
+          "id": "c79a7667-4e75-47bb-8178-5f92ebb7db04",
+          "name": "Mohan Design Manager",
+          "email": "manager2@acme.com"
+        }
+      },
+      {
+        "id": "764b4220-7a7e-46c0-b015-31d1ac927662",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "email": "staff3@acme.com",
+        "name": "Steve Staff",
+        "role": "staff",
+        "managerId": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+        "department": "Engineering",
+        "joiningDate": null,
+        "mustChangePassword": false,
+        "active": true,
+        "createdAt": "2026-11-23T06:04:12.596Z",
+        "updatedAt": "2026-11-26T05:41:07.173Z",
+        "manager": {
+          "id": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+          "name": "Maya Engineering Manager",
+          "email": "manager1@acme.com"
+        }
+      },
+      {
+        "id": "7d662995-df38-4b0b-b5f9-2b7bdcc510de",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "email": "staff2@acme.com",
+        "name": "Sara Staff",
+        "role": "staff",
+        "managerId": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+        "department": "Engineering",
+        "joiningDate": null,
+        "mustChangePassword": false,
+        "active": true,
+        "createdAt": "2026-11-23T06:04:12.498Z",
+        "updatedAt": "2026-11-26T05:41:07.077Z",
+        "manager": {
+          "id": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+          "name": "Maya Engineering Manager",
+          "email": "manager1@acme.com"
+        }
+      },
+      {
+        "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "email": "staff1@acme.com",
+        "name": "Sam Staff",
+        "role": "staff",
+        "managerId": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+        "department": "Engineering",
+        "joiningDate": null,
+        "mustChangePassword": false,
+        "active": true,
+        "createdAt": "2026-11-23T06:04:12.303Z",
+        "updatedAt": "2026-11-26T05:41:06.874Z",
+        "manager": {
+          "id": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+          "name": "Maya Engineering Manager",
+          "email": "manager1@acme.com"
+        }
+      },
+      {
+        "id": "c79a7667-4e75-47bb-8178-5f92ebb7db04",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "email": "manager2@acme.com",
+        "name": "Mohan Design Manager",
+        "role": "manager",
+        "managerId": null,
+        "department": "Design & Support",
+        "joiningDate": null,
+        "mustChangePassword": false,
+        "active": true,
+        "createdAt": "2026-11-23T06:04:12.223Z",
+        "updatedAt": "2026-11-26T05:41:06.800Z",
+        "manager": null
+      },
+      {
+        "id": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "email": "manager1@acme.com",
+        "name": "Maya Engineering Manager",
+        "role": "manager",
+        "managerId": null,
+        "department": "Engineering",
+        "joiningDate": null,
+        "mustChangePassword": false,
+        "active": true,
+        "createdAt": "2026-11-23T06:04:12.141Z",
+        "updatedAt": "2026-11-26T05:41:06.699Z",
+        "manager": null
+      }
+    ],
+    "total": 7,
+    "page": 1,
+    "limit": 20
+  },
+  "hr:/schedule-templates": [
+    {
+      "id": "89e1d126-eff5-4392-9d47-6e5c0a5d1ad9",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "name": "Alternate Saturdays (1st & 3rd Off)",
+      "saturdayMode": "alternate",
+      "alternateOffWeeks": [
+        1,
+        3
+      ],
+      "active": true,
+      "createdAt": "2026-11-23T06:04:13.094Z",
+      "updatedAt": "2026-11-26T05:41:07.789Z"
+    },
+    {
+      "id": "a61e5235-68d7-4724-a73c-d63501f23812",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "name": "Alternate Saturdays (2nd & 4th Off)",
+      "saturdayMode": "alternate",
+      "alternateOffWeeks": [
+        2,
+        4
+      ],
+      "active": true,
+      "createdAt": "2026-11-23T06:04:13.171Z",
+      "updatedAt": "2026-11-26T05:41:07.944Z"
+    },
+    {
+      "id": "1ea63f5f-12a8-4bf0-b5f0-056301ebb439",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "name": "Saturday Half-Day Shift",
+      "saturdayMode": "half",
+      "alternateOffWeeks": [],
+      "active": true,
+      "createdAt": "2026-11-23T06:04:13.019Z",
+      "updatedAt": "2026-11-26T05:41:07.690Z"
+    },
+    {
+      "id": "33b36c67-7a74-4274-aa17-95e93af97eae",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "name": "Standard 5-day (Mon-Fri)",
+      "saturdayMode": "off",
+      "alternateOffWeeks": [],
+      "active": true,
+      "createdAt": "2026-11-23T06:04:12.852Z",
+      "updatedAt": "2026-11-26T05:41:07.536Z"
+    }
+  ],
+  "hr:/leave-types": [
+    {
+      "id": "fba66ea3-8c22-4a6b-bba8-98d3b2bc36c3",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "name": "Causal Leave",
+      "paid": true,
+      "daysPerYear": "12",
+      "monthlyLimit": null,
+      "deductsBalance": true,
+      "isWfh": false,
+      "halfDayAllowed": true,
+      "minNoticeDays": 0,
+      "carryForwardMax": "5",
+      "active": true,
+      "createdAt": "2026-11-24T06:50:42.376Z",
+      "updatedAt": "2026-11-24T06:50:42.376Z"
+    },
+    {
+      "id": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "name": "Earned Leave",
+      "paid": true,
+      "daysPerYear": "15",
+      "monthlyLimit": null,
+      "deductsBalance": true,
+      "isWfh": false,
+      "halfDayAllowed": false,
+      "minNoticeDays": 0,
+      "carryForwardMax": "5",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:14.528Z",
+      "updatedAt": "2026-11-26T05:41:09.167Z"
+    },
+    {
+      "id": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "name": "Sick Leave",
+      "paid": true,
+      "daysPerYear": "8",
+      "monthlyLimit": null,
+      "deductsBalance": true,
+      "isWfh": false,
+      "halfDayAllowed": true,
+      "minNoticeDays": 0,
+      "carryForwardMax": "0",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:14.352Z",
+      "updatedAt": "2026-11-26T05:41:09.009Z"
+    },
+    {
+      "id": "15fc3ccd-4c84-4801-b180-85f37c521089",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "name": "Work From Home",
+      "paid": true,
+      "daysPerYear": null,
+      "monthlyLimit": "2",
+      "deductsBalance": false,
+      "isWfh": true,
+      "halfDayAllowed": true,
+      "minNoticeDays": 0,
+      "carryForwardMax": "0",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:14.681Z",
+      "updatedAt": "2026-11-26T05:41:09.329Z"
+    }
+  ],
+  "hr:/holidays/manage?year=2026": [
+    {
+      "id": "52cbc031-4708-4005-b7a8-8eeb86bce994",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-01-26T00:00:00.000Z",
+      "name": "Republic Day",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:14.774Z",
+      "updatedAt": "2026-11-26T05:41:09.405Z"
+    },
+    {
+      "id": "f839c919-ffdc-4a91-802a-04b4ee1f25db",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-08-15T00:00:00.000Z",
+      "name": "Independence Day",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:14.938Z",
+      "updatedAt": "2026-11-26T05:41:09.554Z"
+    },
+    {
+      "id": "4fb1c947-b497-4792-a3a8-0d4f27bb5138",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-10-02T00:00:00.000Z",
+      "name": "Gandhi Jayanti",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:15.016Z",
+      "updatedAt": "2026-11-26T05:41:09.636Z"
+    },
+    {
+      "id": "7733d71a-0141-4f00-9295-2f9ded5dbf3b",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-11-11T00:00:00.000Z",
+      "name": "Diwali",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:15.095Z",
+      "updatedAt": "2026-11-26T05:41:09.719Z"
+    },
+    {
+      "id": "28d1b22c-e919-442f-b828-6ae9506de193",
+      "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+      "date": "2026-12-25T00:00:00.000Z",
+      "name": "Christmas",
+      "active": true,
+      "createdAt": "2026-11-23T06:04:15.176Z",
+      "updatedAt": "2026-11-26T05:41:09.803Z"
+    }
+  ],
+  "hr:/reports/balance-summary?year=2026": {
+    "year": 2026,
+    "rows": [
+      {
+        "userId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "userName": "Harry HR Admin",
+        "department": "Human Resources",
+        "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+        "leaveTypeName": "Casual Leave",
+        "year": 2026,
+        "allocated": 12,
+        "used": 0,
+        "pending": 0,
+        "available": 12
+      },
+      {
+        "userId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "userName": "Harry HR Admin",
+        "department": "Human Resources",
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "year": 2026,
+        "allocated": 15,
+        "used": 0,
+        "pending": 0,
+        "available": 15
+      },
+      {
+        "userId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "userName": "Harry HR Admin",
+        "department": "Human Resources",
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "year": 2026,
+        "allocated": 8,
+        "used": 0,
+        "pending": 0,
+        "available": 8
+      },
+      {
+        "userId": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+        "userName": "Maya Engineering Manager",
+        "department": "Engineering",
+        "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+        "leaveTypeName": "Casual Leave",
+        "year": 2026,
+        "allocated": 12,
+        "used": 0,
+        "pending": 0,
+        "available": 12
+      },
+      {
+        "userId": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+        "userName": "Maya Engineering Manager",
+        "department": "Engineering",
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "year": 2026,
+        "allocated": 15,
+        "used": 0,
+        "pending": 0,
+        "available": 15
+      },
+      {
+        "userId": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+        "userName": "Maya Engineering Manager",
+        "department": "Engineering",
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "year": 2026,
+        "allocated": 8,
+        "used": 0,
+        "pending": 0,
+        "available": 8
+      },
+      {
+        "userId": "c79a7667-4e75-47bb-8178-5f92ebb7db04",
+        "userName": "Mohan Design Manager",
+        "department": "Design & Support",
+        "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+        "leaveTypeName": "Casual Leave",
+        "year": 2026,
+        "allocated": 12,
+        "used": 0,
+        "pending": 0,
+        "available": 12
+      },
+      {
+        "userId": "c79a7667-4e75-47bb-8178-5f92ebb7db04",
+        "userName": "Mohan Design Manager",
+        "department": "Design & Support",
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "year": 2026,
+        "allocated": 15,
+        "used": 0,
+        "pending": 0,
+        "available": 15
+      },
+      {
+        "userId": "c79a7667-4e75-47bb-8178-5f92ebb7db04",
+        "userName": "Mohan Design Manager",
+        "department": "Design & Support",
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "year": 2026,
+        "allocated": 8,
+        "used": 0,
+        "pending": 0,
+        "available": 8
+      },
+      {
+        "userId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "userName": "Sam Staff",
+        "department": "Engineering",
+        "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+        "leaveTypeName": "Casual Leave",
+        "year": 2026,
+        "allocated": 12,
+        "used": 5,
+        "pending": 1,
+        "available": 6
+      },
+      {
+        "userId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "userName": "Sam Staff",
+        "department": "Engineering",
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "year": 2026,
+        "allocated": 15,
+        "used": 0,
+        "pending": 0,
+        "available": 15
+      },
+      {
+        "userId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "userName": "Sam Staff",
+        "department": "Engineering",
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "year": 2026,
+        "allocated": 8,
+        "used": 1,
+        "pending": 0,
+        "available": 7
+      },
+      {
+        "userId": "7d662995-df38-4b0b-b5f9-2b7bdcc510de",
+        "userName": "Sara Staff",
+        "department": "Engineering",
+        "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+        "leaveTypeName": "Casual Leave",
+        "year": 2026,
+        "allocated": 12,
+        "used": 0,
+        "pending": 1,
+        "available": 11
+      },
+      {
+        "userId": "7d662995-df38-4b0b-b5f9-2b7bdcc510de",
+        "userName": "Sara Staff",
+        "department": "Engineering",
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "year": 2026,
+        "allocated": 15,
+        "used": 0,
+        "pending": 0,
+        "available": 15
+      },
+      {
+        "userId": "7d662995-df38-4b0b-b5f9-2b7bdcc510de",
+        "userName": "Sara Staff",
+        "department": "Engineering",
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "year": 2026,
+        "allocated": 8,
+        "used": 0,
+        "pending": 0,
+        "available": 8
+      },
+      {
+        "userId": "ad21b6a2-f659-4874-9015-83f072241ed7",
+        "userName": "Sean Staff",
+        "department": "Design & Support",
+        "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+        "leaveTypeName": "Casual Leave",
+        "year": 2026,
+        "allocated": 12,
+        "used": 0,
+        "pending": 0,
+        "available": 12
+      },
+      {
+        "userId": "ad21b6a2-f659-4874-9015-83f072241ed7",
+        "userName": "Sean Staff",
+        "department": "Design & Support",
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "year": 2026,
+        "allocated": 15,
+        "used": 0,
+        "pending": 0,
+        "available": 15
+      },
+      {
+        "userId": "ad21b6a2-f659-4874-9015-83f072241ed7",
+        "userName": "Sean Staff",
+        "department": "Design & Support",
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "year": 2026,
+        "allocated": 8,
+        "used": 0,
+        "pending": 0,
+        "available": 8
+      },
+      {
+        "userId": "464ea429-ab44-48a0-beb5-96c1666ad17f",
+        "userName": "Sonia Staff",
+        "department": "Design & Support",
+        "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+        "leaveTypeName": "Casual Leave",
+        "year": 2026,
+        "allocated": 12,
+        "used": 0,
+        "pending": 0,
+        "available": 12
+      },
+      {
+        "userId": "464ea429-ab44-48a0-beb5-96c1666ad17f",
+        "userName": "Sonia Staff",
+        "department": "Design & Support",
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "year": 2026,
+        "allocated": 15,
+        "used": 0,
+        "pending": 0,
+        "available": 15
+      },
+      {
+        "userId": "464ea429-ab44-48a0-beb5-96c1666ad17f",
+        "userName": "Sonia Staff",
+        "department": "Design & Support",
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "year": 2026,
+        "allocated": 8,
+        "used": 0,
+        "pending": 0,
+        "available": 8
+      },
+      {
+        "userId": "764b4220-7a7e-46c0-b015-31d1ac927662",
+        "userName": "Steve Staff",
+        "department": "Engineering",
+        "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+        "leaveTypeName": "Casual Leave",
+        "year": 2026,
+        "allocated": 12,
+        "used": 0,
+        "pending": 0,
+        "available": 12
+      },
+      {
+        "userId": "764b4220-7a7e-46c0-b015-31d1ac927662",
+        "userName": "Steve Staff",
+        "department": "Engineering",
+        "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+        "leaveTypeName": "Earned Leave",
+        "year": 2026,
+        "allocated": 15,
+        "used": 0,
+        "pending": 0,
+        "available": 15
+      },
+      {
+        "userId": "764b4220-7a7e-46c0-b015-31d1ac927662",
+        "userName": "Steve Staff",
+        "department": "Engineering",
+        "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+        "leaveTypeName": "Sick Leave",
+        "year": 2026,
+        "allocated": 8,
+        "used": 0,
+        "pending": 0,
+        "available": 8
+      }
+    ],
+    "totals": {
+      "byDepartment": [
+        {
+          "department": "Human Resources",
+          "allocated": 35,
+          "used": 0,
+          "pending": 0,
+          "available": 35
+        },
+        {
+          "department": "Engineering",
+          "allocated": 140,
+          "used": 6,
+          "pending": 2,
+          "available": 132
+        },
+        {
+          "department": "Design & Support",
+          "allocated": 105,
+          "used": 0,
+          "pending": 0,
+          "available": 105
+        }
+      ],
+      "byLeaveType": [
+        {
+          "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b",
+          "leaveTypeName": "Casual Leave",
+          "allocated": 96,
+          "used": 5,
+          "pending": 2,
+          "available": 89
+        },
+        {
+          "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+          "leaveTypeName": "Earned Leave",
+          "allocated": 120,
+          "used": 0,
+          "pending": 0,
+          "available": 120
+        },
+        {
+          "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+          "leaveTypeName": "Sick Leave",
+          "allocated": 64,
+          "used": 1,
+          "pending": 0,
+          "available": 63
+        }
+      ]
+    }
+  },
+  "hr:/reports/utilization?from=2026-11-26&to=2026-12-26&groupBy=department": {
+    "from": "2026-11-26",
+    "to": "2026-12-26",
+    "groupBy": "department",
+    "items": [
+      {
+        "department": "Design & Support",
+        "days": 0,
+        "headcount": 3,
+        "perEmployeeAverage": 0
+      },
+      {
+        "department": "Engineering",
+        "days": 4,
+        "headcount": 4,
+        "perEmployeeAverage": 1
+      },
+      {
+        "department": "Executive",
+        "days": 0,
+        "headcount": 1,
+        "perEmployeeAverage": 0
+      },
+      {
+        "department": "Human Resources",
+        "days": 0,
+        "headcount": 1,
+        "perEmployeeAverage": 0
+      }
+    ]
+  },
+  "hr:/notifications?limit=25": {
+    "items": [],
+    "total": 0,
+    "page": 1,
+    "limit": 25,
+    "totalPages": 1
+  },
+  "owner:/dashboard/owner": {
+    "pendingApprovalsCount": 2,
+    "onLeaveToday": {
+      "leave": 0,
+      "wfh": 0
+    },
+    "headcount": 8,
+    "thisMonth": {
+      "byLeaveType": [
+        {
+          "name": "Casual Leave",
+          "days": 4
+        }
+      ],
+      "byDepartment": [
+        {
+          "department": "Engineering",
+          "days": 4
+        }
+      ]
+    },
+    "requestsLast30Days": {
+      "pending": 2,
+      "approved": 2,
+      "rejected": 4,
+      "cancelled": 1,
+      "partially_approved": 2
+    },
+    "upcomingHolidays": [
+      {
+        "id": "28d1b22c-e919-442f-b828-6ae9506de193",
+        "name": "Christmas",
+        "date": "2026-12-25"
+      }
+    ],
+    "pendingHrAdminApprovals": 0,
+    "activeHrAdmins": 1,
+    "recentAudit": [
+      {
+        "id": "f4fadddb-afbf-4ed5-9b19-18fdce82f4f4",
+        "action": "LEAVE_TYPE_CREATED",
+        "actorName": "Harry HR Admin",
+        "targetName": null,
+        "createdAt": "2026-11-24T06:50:42.544Z"
+      },
+      {
+        "id": "247ea12f-aac1-4581-a9ed-22cd512665ab",
+        "action": "LEAVE_REJECTED",
+        "actorName": "Harry HR Admin",
+        "targetName": "Sam Staff",
+        "createdAt": "2026-11-24T06:49:47.566Z"
+      },
+      {
+        "id": "88c91184-2f0c-437a-b144-35ce331eac0c",
+        "action": "LEAVE_REJECTED",
+        "actorName": "Harry HR Admin",
+        "targetName": "Sam Staff",
+        "createdAt": "2026-11-24T06:44:34.583Z"
+      },
+      {
+        "id": "b9320dff-6329-4a03-b765-b1b65e43f01c",
+        "action": "LEAVE_APPROVED",
+        "actorName": "Harry HR Admin",
+        "targetName": "Sam Staff",
+        "createdAt": "2026-11-24T06:44:33.872Z"
+      },
+      {
+        "id": "b8dae941-7806-43f0-aa48-6ea5f42aea39",
+        "action": "LEAVE_REJECTED",
+        "actorName": "Harry HR Admin",
+        "targetName": "Sam Staff",
+        "createdAt": "2026-11-24T06:30:42.540Z"
+      },
+      {
+        "id": "0a7ad79b-7e9f-4a52-a4c6-66675b42ff91",
+        "action": "LEAVE_REJECTED",
+        "actorName": "Harry HR Admin",
+        "targetName": "Sam Staff",
+        "createdAt": "2026-11-24T06:30:42.167Z"
+      },
+      {
+        "id": "5896421e-db5d-4d0a-9ae2-0d2cbe68d458",
+        "action": "LEAVE_TYPE_DEACTIVATED",
+        "actorName": "Harry HR Admin",
+        "targetName": null,
+        "createdAt": "2026-11-23T06:58:44.477Z"
+      },
+      {
+        "id": "c392f6d1-5b17-450f-897a-6e3bec9ec7a3",
+        "action": "LEAVE_REJECTED",
+        "actorName": "Harry HR Admin",
+        "targetName": "Maya Engineering Manager",
+        "createdAt": "2026-11-23T06:57:48.120Z"
+      },
+      {
+        "id": "f80b43b7-b696-4dfc-ae7d-7c6b6c918f8f",
+        "action": "LEAVE_APPROVED",
+        "actorName": "Harry HR Admin",
+        "targetName": "Sam Staff",
+        "createdAt": "2026-11-23T06:17:42.679Z"
+      }
+    ]
+  },
+  "owner:/org/settings": {
+    "id": "8fe94d68-6265-4778-bfef-8d381a08b749",
+    "name": "Acme Technologies",
+    "status": "active",
+    "timezone": "Asia/Kolkata",
+    "financialYearStartMonth": 4,
+    "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "backdateAllowedDays": 7,
+    "createdAt": "2026-11-23T06:04:11.732Z",
+    "updatedAt": "2026-11-23T06:04:11.732Z"
+  },
+  "owner:/org/audit-logs?limit=50": {
+    "items": [
+      {
+        "id": "f4fadddb-afbf-4ed5-9b19-18fdce82f4f4",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "actorId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "targetUserId": null,
+        "action": "LEAVE_TYPE_CREATED",
+        "reason": "Leave type created by HR",
+        "metadata": {
+          "name": "Causal Leave",
+          "leaveTypeId": "fba66ea3-8c22-4a6b-bba8-98d3b2bc36c3"
+        },
+        "createdAt": "2026-11-24T06:50:42.544Z",
+        "actor": {
+          "id": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+          "name": "Harry HR Admin",
+          "email": "hr@acme.com",
+          "role": "hr_admin"
+        },
+        "targetUser": null
+      },
+      {
+        "id": "247ea12f-aac1-4581-a9ed-22cd512665ab",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "actorId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "targetUserId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "action": "LEAVE_REJECTED",
+        "reason": "not approve ,,,",
+        "metadata": {
+          "action": "reject",
+          "comment": "not approve ,,,",
+          "requestId": "54c58f0f-f636-415f-9323-a74cb46deaf0",
+          "segmentId": "98fb4daa-9227-4a79-a1bb-15a1bef17f39",
+          "countedDays": "1",
+          "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+          "requesterId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a"
+        },
+        "createdAt": "2026-11-24T06:49:47.566Z",
+        "actor": {
+          "id": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+          "name": "Harry HR Admin",
+          "email": "hr@acme.com",
+          "role": "hr_admin"
+        },
+        "targetUser": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff",
+          "email": "staff1@acme.com",
+          "role": "staff"
+        }
+      },
+      {
+        "id": "88c91184-2f0c-437a-b144-35ce331eac0c",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "actorId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "targetUserId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "action": "LEAVE_REJECTED",
+        "reason": "Team capacity required on this date",
+        "metadata": {
+          "action": "reject",
+          "comment": "Team capacity required on this date",
+          "requestId": "1826c681-0cf5-4940-a116-c34a4c7bb03f",
+          "segmentId": "ae1b4937-53c1-4810-97dc-7b32c9a2b851",
+          "countedDays": "1",
+          "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+          "requesterId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a"
+        },
+        "createdAt": "2026-11-24T06:44:34.583Z",
+        "actor": {
+          "id": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+          "name": "Harry HR Admin",
+          "email": "hr@acme.com",
+          "role": "hr_admin"
+        },
+        "targetUser": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff",
+          "email": "staff1@acme.com",
+          "role": "staff"
+        }
+      },
+      {
+        "id": "b9320dff-6329-4a03-b765-b1b65e43f01c",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "actorId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "targetUserId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "action": "LEAVE_APPROVED",
+        "reason": null,
+        "metadata": {
+          "action": "approve",
+          "comment": null,
+          "requestId": "1826c681-0cf5-4940-a116-c34a4c7bb03f",
+          "segmentId": "154f4812-5edc-4ca2-bde6-0948fa4bf3ae",
+          "countedDays": "1",
+          "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+          "requesterId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a"
+        },
+        "createdAt": "2026-11-24T06:44:33.872Z",
+        "actor": {
+          "id": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+          "name": "Harry HR Admin",
+          "email": "hr@acme.com",
+          "role": "hr_admin"
+        },
+        "targetUser": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff",
+          "email": "staff1@acme.com",
+          "role": "staff"
+        }
+      },
+      {
+        "id": "b8dae941-7806-43f0-aa48-6ea5f42aea39",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "actorId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "targetUserId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "action": "LEAVE_REJECTED",
+        "reason": "not approved",
+        "metadata": {
+          "action": "reject",
+          "comment": "not approved",
+          "requestId": "ea31f0f4-9a31-4463-baab-83d0788463c5",
+          "segmentId": "ff6742bd-4bb6-4eed-a5cf-01c0556d8102",
+          "countedDays": "1",
+          "leaveTypeId": "71df569e-08e1-43b9-bafa-a1b7987b2406",
+          "requesterId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a"
+        },
+        "createdAt": "2026-11-24T06:30:42.540Z",
+        "actor": {
+          "id": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+          "name": "Harry HR Admin",
+          "email": "hr@acme.com",
+          "role": "hr_admin"
+        },
+        "targetUser": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff",
+          "email": "staff1@acme.com",
+          "role": "staff"
+        }
+      },
+      {
+        "id": "0a7ad79b-7e9f-4a52-a4c6-66675b42ff91",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "actorId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "targetUserId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "action": "LEAVE_REJECTED",
+        "reason": "not approved",
+        "metadata": {
+          "action": "reject",
+          "comment": "not approved",
+          "requestId": "ea31f0f4-9a31-4463-baab-83d0788463c5",
+          "segmentId": "7623f999-b394-4787-a3a2-8e349c2d0554",
+          "countedDays": "1",
+          "leaveTypeId": "dc82e35e-1eba-4b34-b2af-530ed4a966bd",
+          "requesterId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a"
+        },
+        "createdAt": "2026-11-24T06:30:42.167Z",
+        "actor": {
+          "id": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+          "name": "Harry HR Admin",
+          "email": "hr@acme.com",
+          "role": "hr_admin"
+        },
+        "targetUser": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff",
+          "email": "staff1@acme.com",
+          "role": "staff"
+        }
+      },
+      {
+        "id": "5896421e-db5d-4d0a-9ae2-0d2cbe68d458",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "actorId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "targetUserId": null,
+        "action": "LEAVE_TYPE_DEACTIVATED",
+        "reason": "Leave type deactivated by HR",
+        "metadata": {
+          "leaveTypeId": "813cc1a8-049e-4368-9d41-93992f7fc01b"
+        },
+        "createdAt": "2026-11-23T06:58:44.477Z",
+        "actor": {
+          "id": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+          "name": "Harry HR Admin",
+          "email": "hr@acme.com",
+          "role": "hr_admin"
+        },
+        "targetUser": null
+      },
+      {
+        "id": "c392f6d1-5b17-450f-897a-6e3bec9ec7a3",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "actorId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "targetUserId": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+        "action": "LEAVE_REJECTED",
+        "reason": "Not approved",
+        "metadata": {
+          "comment": "Not approved",
+          "requestId": "8c02147e-6d75-4f2b-8760-791a847ce01c",
+          "countedDays": "3",
+          "requesterId": "10637f94-fc3f-4074-bee3-a0dc3c9042ef"
+        },
+        "createdAt": "2026-11-23T06:57:48.120Z",
+        "actor": {
+          "id": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+          "name": "Harry HR Admin",
+          "email": "hr@acme.com",
+          "role": "hr_admin"
+        },
+        "targetUser": {
+          "id": "10637f94-fc3f-4074-bee3-a0dc3c9042ef",
+          "name": "Maya Engineering Manager",
+          "email": "manager1@acme.com",
+          "role": "manager"
+        }
+      },
+      {
+        "id": "f80b43b7-b696-4dfc-ae7d-7c6b6c918f8f",
+        "orgId": "8fe94d68-6265-4778-bfef-8d381a08b749",
+        "actorId": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+        "targetUserId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+        "action": "LEAVE_APPROVED",
+        "reason": null,
+        "metadata": {
+          "comment": null,
+          "requestId": "850541d6-6068-4bc7-8f2a-6239ebb7c81e",
+          "countedDays": "2",
+          "requesterId": "cf0b52b8-596e-4bb7-b69f-695edca9b33a"
+        },
+        "createdAt": "2026-11-23T06:17:42.679Z",
+        "actor": {
+          "id": "c4dc8f2c-3a7f-4586-b78c-83ec3622d78a",
+          "name": "Harry HR Admin",
+          "email": "hr@acme.com",
+          "role": "hr_admin"
+        },
+        "targetUser": {
+          "id": "cf0b52b8-596e-4bb7-b69f-695edca9b33a",
+          "name": "Sam Staff",
+          "email": "staff1@acme.com",
+          "role": "staff"
+        }
+      }
+    ],
+    "total": 9,
+    "page": 1,
+    "limit": 50
+  },
+  "owner:/notifications?limit=25": {
+    "items": [],
+    "total": 0,
+    "page": 1,
+    "limit": 25,
+    "totalPages": 1
+  }
+}
