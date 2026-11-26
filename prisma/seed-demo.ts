@@ -1,7 +1,18 @@
-import { PrismaClient, Role, SaturdayMode, OrgStatus } from '@prisma/client';
+import {
+  PrismaClient,
+  Role,
+  SaturdayMode,
+  OrgStatus,
+  RequestStatus,
+  SegmentStatus,
+  Portion,
+  SkipReason,
+} from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import * as bcrypt from 'bcrypt';
 import * as dotenv from 'dotenv';
+import { NotificationsService } from '../src/notifications/notifications.service';
+import { deriveRequestStatus } from '../src/common/utils/request-status.util';
 
 dotenv.config();
 
@@ -108,35 +119,35 @@ async function seedDemoData() {
   const staffToSeed = [
     {
       email: 'staff1@acme.com',
-      name: 'Sam Staff (Standard 5-day)',
+      name: 'Sam Staff',
       role: Role.staff,
       department: 'Engineering',
       managerId: manager1.id,
     },
     {
       email: 'staff2@acme.com',
-      name: 'Sara Staff (Saturday Half-Day)',
+      name: 'Sara Staff',
       role: Role.staff,
       department: 'Engineering',
       managerId: manager1.id,
     },
     {
       email: 'staff3@acme.com',
-      name: 'Steve Staff (Alternate 1st & 3rd Off)',
+      name: 'Steve Staff',
       role: Role.staff,
       department: 'Engineering',
       managerId: manager1.id,
     },
     {
       email: 'staff4@acme.com',
-      name: 'Sonia Staff (Alternate 2nd & 4th Off)',
+      name: 'Sonia Staff',
       role: Role.staff,
       department: 'Design & Support',
       managerId: manager2.id,
     },
     {
       email: 'staff5@acme.com',
-      name: 'Sean Staff (Org Default 5-day)',
+      name: 'Sean Staff',
       role: Role.staff,
       department: 'Design & Support',
       managerId: manager2.id,
@@ -402,6 +413,288 @@ async function seedDemoData() {
     }
   }
   console.log(`✓ Balances allocated for current leave year ${currentLeaveYear}`);
+
+  // 8. Sample Leave Requests & Notifications (Idempotent, relative working dates)
+  console.log('8. Seeding Sample Leave Requests & Notifications...');
+  const notificationsService = new NotificationsService(prisma as any);
+  const holidayIsoSet = new Set(holidaysToSeed.map((h) => h.date));
+
+  function getNextWorkingDates(startFrom: Date, count: number): Date[] {
+    const dates: Date[] = [];
+    const cur = new Date(Date.UTC(startFrom.getUTCFullYear(), startFrom.getUTCMonth(), startFrom.getUTCDate()));
+    while (dates.length < count) {
+      cur.setUTCDate(cur.getUTCDate() + 1);
+      const day = cur.getUTCDay();
+      const iso = cur.toISOString().slice(0, 10);
+      if (day !== 0 && day !== 6 && !holidayIsoSet.has(iso)) {
+        dates.push(new Date(cur));
+      }
+    }
+    return dates;
+  }
+
+  const upcomingWorkdays = getNextWorkingDates(new Date(), 8);
+  const staff1 = userMap.get('staff1@acme.com');
+  const staff2 = userMap.get('staff2@acme.com');
+  const casualLeave = leaveTypeMap.get('Casual Leave');
+  const sickLeave = leaveTypeMap.get('Sick Leave');
+  const earnedLeave = leaveTypeMap.get('Earned Leave');
+
+  interface SeedSegmentSpec {
+    leaveType: any;
+    dates: Date[];
+    status: SegmentStatus;
+    comment?: string;
+  }
+
+  interface SeedRequestSpec {
+    user: any;
+    reason: string;
+    segments: SeedSegmentSpec[];
+  }
+
+  const sampleRequests: SeedRequestSpec[] = [
+    {
+      user: staff1,
+      reason: '[seed-demo:approved] Family trip (approved)',
+      segments: [
+        {
+          leaveType: casualLeave,
+          dates: [upcomingWorkdays[0], upcomingWorkdays[1]],
+          status: SegmentStatus.approved,
+          comment: 'Approved for family trip',
+        },
+      ],
+    },
+    {
+      user: staff1,
+      reason: '[seed-demo:partially_approved] Personal & medical split (partially approved)',
+      segments: [
+        {
+          leaveType: casualLeave,
+          dates: [upcomingWorkdays[2]],
+          status: SegmentStatus.approved,
+          comment: 'First day approved',
+        },
+        {
+          leaveType: sickLeave,
+          dates: [upcomingWorkdays[3]],
+          status: SegmentStatus.rejected,
+          comment: 'Team coverage needed on second day',
+        },
+      ],
+    },
+    {
+      user: staff1,
+      reason: '[seed-demo:rejected] Extended break (rejected)',
+      segments: [
+        {
+          leaveType: earnedLeave,
+          dates: [upcomingWorkdays[4]],
+          status: SegmentStatus.rejected,
+          comment: 'Release freeze week',
+        },
+      ],
+    },
+    {
+      user: staff1,
+      reason: '[seed-demo:pending] Upcoming personal errand (pending)',
+      segments: [
+        {
+          leaveType: casualLeave,
+          dates: [upcomingWorkdays[5]],
+          status: SegmentStatus.pending,
+        },
+      ],
+    },
+    {
+      user: staff2,
+      reason: '[seed-demo:staff2-pending] Dentist appointment (pending)',
+      segments: [
+        {
+          leaveType: casualLeave,
+          dates: [upcomingWorkdays[6]],
+          status: SegmentStatus.pending,
+        },
+      ],
+    },
+  ];
+
+  for (const spec of sampleRequests) {
+    const existingReq = await prisma.leaveRequest.findFirst({
+      where: { orgId: org.id, userId: spec.user.id, reason: spec.reason },
+    });
+    if (existingReq) continue;
+
+    const derivedStatus = deriveRequestStatus(spec.segments.map((s) => s.status));
+    const allDates = spec.segments.flatMap((s) => s.dates);
+    const minDate = allDates[0];
+    const maxDate = allDates[allDates.length - 1];
+    const spanDays = Math.round((maxDate.getTime() - minDate.getTime()) / 86400_000) + 1;
+    const totalCountedDays = spec.segments.reduce((acc, s) => acc + s.dates.length, 0);
+    const isDecided = derivedStatus !== RequestStatus.pending;
+
+    await prisma.$transaction(async (tx) => {
+      const req = await tx.leaveRequest.create({
+        data: {
+          orgId: org.id,
+          userId: spec.user.id,
+          reason: spec.reason,
+          status: derivedStatus,
+          spanDays,
+          countedDays: new Decimal(totalCountedDays),
+          createdBy: spec.user.id,
+          decidedBy: isDecided ? hrUser.id : null,
+          decidedAt: isDecided ? new Date() : null,
+        },
+      });
+
+      const notifSegments: any[] = [];
+      for (const segSpec of spec.segments) {
+        const segStart = segSpec.dates[0];
+        const segEnd = segSpec.dates[segSpec.dates.length - 1];
+        const seg = await tx.leaveSegment.create({
+          data: {
+            requestId: req.id,
+            orgId: org.id,
+            userId: spec.user.id,
+            leaveTypeId: segSpec.leaveType.id,
+            startDate: segStart,
+            endDate: segEnd,
+            portion: Portion.full,
+            countedDays: new Decimal(segSpec.dates.length),
+            status: segSpec.status,
+            decidedBy: segSpec.status !== SegmentStatus.pending ? hrUser.id : null,
+            decidedAt: segSpec.status !== SegmentStatus.pending ? new Date() : null,
+            decisionComment: segSpec.comment ?? null,
+          },
+        });
+
+        for (const d of segSpec.dates) {
+          await tx.leaveSegmentDay.create({
+            data: {
+              segmentId: seg.id,
+              requestId: req.id,
+              orgId: org.id,
+              userId: spec.user.id,
+              leaveTypeId: segSpec.leaveType.id,
+              date: d,
+              occupancy: segSpec.status === SegmentStatus.rejected ? new Decimal(0) : new Decimal(1),
+              countedWeight: new Decimal(1),
+              skipReason: SkipReason.none,
+            },
+          });
+        }
+
+        if (segSpec.status !== SegmentStatus.pending) {
+          notifSegments.push({
+            id: seg.id,
+            isWfh: segSpec.leaveType.isWfh,
+            startDate: segStart,
+            endDate: segEnd,
+            portion: Portion.full,
+            status: segSpec.status,
+            comment: segSpec.comment ?? null,
+          });
+        }
+      }
+
+      if (isDecided && notifSegments.length > 0) {
+        await notificationsService.createDecisionNotifications(tx as any, {
+          orgId: org.id,
+          requestId: req.id,
+          requestStatus: derivedStatus,
+          actorId: hrUser.id,
+          requester: {
+            id: spec.user.id,
+            name: spec.user.name,
+            managerId: spec.user.managerId,
+          },
+          segments: notifSegments,
+        });
+      }
+    });
+  }
+  console.log(`✓ Sample leave requests & matching notifications ready`);
+
+  // 9. Reconcile Balances (allocated - used - pending) from LeaveSegments
+  console.log('9. Reconciling Leave Balances from segments...');
+  const yearStart = new Date(Date.UTC(currentLeaveYear, 0, 1));
+  const yearEnd = new Date(Date.UTC(currentLeaveYear, 11, 31));
+  for (const eu of eligibleUsers) {
+    const user = userMap.get(eu.email);
+    for (const ltName of balanceLeaveTypes) {
+      const lt = leaveTypeMap.get(ltName);
+      if (!lt || !lt.daysPerYear) continue;
+
+      const segments = await prisma.leaveSegment.findMany({
+        where: {
+          orgId: org.id,
+          userId: user.id,
+          leaveTypeId: lt.id,
+          startDate: { gte: yearStart, lte: yearEnd },
+        },
+        select: { status: true, countedDays: true },
+      });
+
+      const used = segments
+        .filter((s) => s.status === SegmentStatus.approved)
+        .reduce((acc, s) => acc + Number(s.countedDays), 0);
+      const pending = segments
+        .filter((s) => s.status === SegmentStatus.pending)
+        .reduce((acc, s) => acc + Number(s.countedDays), 0);
+
+      await prisma.leaveBalance.update({
+        where: {
+          userId_leaveTypeId_year: {
+            userId: user.id,
+            leaveTypeId: lt.id,
+            year: currentLeaveYear,
+          },
+        },
+        data: {
+          allocated: lt.daysPerYear,
+          used: new Decimal(used),
+          pending: new Decimal(pending),
+        },
+      });
+    }
+  }
+  console.log(`✓ Balances reconciled (allocated - used - pending)`);
+
+  // 10. Initial Audit Logs (for Owner Audit Trail)
+  const existingAuditCount = await prisma.auditLog.count({ where: { orgId: org.id } });
+  if (existingAuditCount === 0) {
+    await prisma.auditLog.createMany({
+      data: [
+        {
+          orgId: org.id,
+          actorId: hrUser.id,
+          targetUserId: staff1.id,
+          action: 'BALANCE_ALLOCATED',
+          reason: `Annual leave balance allocation for ${currentLeaveYear}`,
+          metadata: { year: currentLeaveYear },
+        },
+        {
+          orgId: org.id,
+          actorId: hrUser.id,
+          targetUserId: staff1.id,
+          action: 'LEAVE_APPROVED',
+          reason: 'Approved for family trip',
+          metadata: { source: 'seed-demo' },
+        },
+        {
+          orgId: org.id,
+          actorId: hrUser.id,
+          targetUserId: staff1.id,
+          action: 'LEAVE_REJECTED',
+          reason: 'Release freeze week',
+          metadata: { source: 'seed-demo' },
+        },
+      ],
+    });
+    console.log(`✓ Initial audit logs seeded`);
+  }
 
   console.log('\n======================================================');
   console.log('🎉 DEMO DATA SEEDED SUCCESSFULLY!');
