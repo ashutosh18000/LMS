@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { roleBadgeColor } from '../../lib/utils';
 import { NotificationBell } from '../notifications/NotificationBell';
+import { safeInitials, safeString } from '../../lib/safe-data';
 import { ErrorBoundary } from '../ErrorBoundary';
 import {
   Calendar,
@@ -210,7 +211,7 @@ export const AppLayout: React.FC = () => {
         <div className="pt-4 border-t border-slate-200/80 space-y-2">
           <div className="flex items-center gap-3 px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-100">
             <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-semibold text-xs flex items-center justify-center uppercase shrink-0">
-              {(user?.name ?? '?').slice(0, 2)}
+              {safeInitials(user?.name)}
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-xs font-semibold text-slate-800 block truncate leading-tight">
@@ -223,7 +224,7 @@ export const AppLayout: React.FC = () => {
                 user?.role,
               )}`}
             >
-              {(user?.role ?? '').replace('_', ' ')}
+              {safeString(user?.role, '').replace('_', ' ')}
             </span>
           </div>
 

@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, getFriendlyErrorMessage } from '../../lib/api-client';
-import { safeArray } from '../../lib/safe-data';
+import { safeArray, hasUnexpectedShape } from '../../lib/safe-data';
 import type { Organization } from '../../types/api';
 import { formatCalendarDate } from '../../lib/utils';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Modal } from '../../components/ui/modal';
+import { UnexpectedShapeBanner } from '../../components/ui/UnexpectedShapeBanner';
 import { Plus, Shield, Ban, CheckCircle2, KeyRound, AlertCircle, Building2 } from 'lucide-react';
 
 export const PlatformOrganizationsPage: React.FC = () => {
@@ -29,6 +30,7 @@ export const PlatformOrganizationsPage: React.FC = () => {
     queryKey: ['platform-orgs'],
     queryFn: () => apiRequest('/platform/organizations'),
   });
+  const unexpectedShape = !isLoading && !error && hasUnexpectedShape(rawOrgsData, undefined, 'organizations');
   const orgs: Organization[] = safeArray(rawOrgsData, 'organizations');
 
   // Create Org Mutation
@@ -131,6 +133,8 @@ export const PlatformOrganizationsPage: React.FC = () => {
           <span>Failed to load platform organizations.</span>
         </div>
       )}
+
+      {unexpectedShape && <UnexpectedShapeBanner context="organizations" />}
 
       {orgs.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

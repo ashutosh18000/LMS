@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, getFriendlyErrorMessage } from '../../lib/api-client';
-import { safeArray } from '../../lib/safe-data';
+import { safeArray, hasUnexpectedShape } from '../../lib/safe-data';
 import type { User, PaginatedUsersResponse, WorkScheduleTemplate, Role } from '../../types/api';
 import { formatCalendarDate, roleBadgeColor } from '../../lib/utils';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Modal } from '../../components/ui/modal';
+import { UnexpectedShapeBanner } from '../../components/ui/UnexpectedShapeBanner';
 import { Plus, Search, UserPlus, Calendar, KeyRound, AlertCircle, CheckCircle2, UserX, UserCheck } from 'lucide-react';
 
 export const UsersManagementPage: React.FC = () => {
@@ -220,7 +221,13 @@ export const UsersManagementPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {safeArray(data?.items, 'users').length === 0 ? (
+                {hasUnexpectedShape(data, 'items', 'users') ? (
+                  <tr>
+                    <td colSpan={6} className="p-4">
+                      <UnexpectedShapeBanner context="employees" />
+                    </td>
+                  </tr>
+                ) : safeArray(data?.items, 'users').length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-8 text-slate-400">
                       No employees match your search criteria.

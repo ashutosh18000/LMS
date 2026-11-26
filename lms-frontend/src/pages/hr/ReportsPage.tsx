@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api-client';
-import { safeArray } from '../../lib/safe-data';
+import { safeArray, hasUnexpectedShape } from '../../lib/safe-data';
+import { UnexpectedShapeBanner } from '../../components/ui/UnexpectedShapeBanner';
 import type {
   BalanceSummaryReportResponse,
   BalanceSummaryRow,
@@ -239,7 +240,13 @@ export const ReportsPage: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {balanceRows.length === 0 ? (
+                      {hasUnexpectedShape(balanceData, 'rows', 'balanceRows') ? (
+                        <tr>
+                          <td colSpan={7} className="p-4">
+                            <UnexpectedShapeBanner context="balance summary" />
+                          </td>
+                        </tr>
+                      ) : balanceRows.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="text-center py-8 text-slate-400">
                             No balance summary records for {year}.
@@ -342,7 +349,13 @@ export const ReportsPage: React.FC = () => {
                     )}
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {utilItems.length === 0 ? (
+                    {hasUnexpectedShape(utilData, 'items', 'utilItems') ? (
+                      <tr>
+                        <td colSpan={4} className="p-4">
+                          <UnexpectedShapeBanner context="utilization report" />
+                        </td>
+                      </tr>
+                    ) : utilItems.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="text-center py-8 text-slate-400">
                           No utilization data found for selected period ({fromDate} to {toDate}).

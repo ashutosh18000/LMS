@@ -1,10 +1,11 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api-client';
-import { safeArray } from '../../lib/safe-data';
+import { safeArray, hasUnexpectedShape, safeInitials } from '../../lib/safe-data';
 import type { TodayAvailabilityResponse } from '../../types/api';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
+import { UnexpectedShapeBanner } from '../../components/ui/UnexpectedShapeBanner';
 import { formatCalendarDate } from '../../lib/utils';
 import { CheckCircle2, Home, SunMedium, AlertCircle, Clock } from 'lucide-react';
 
@@ -108,13 +109,16 @@ export const MyTeamPage: React.FC = () => {
               <CardTitle className="text-sm">Team Members Status</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="divide-y divide-slate-100">
-                {safeArray(data?.members, 'myTeamMembers').map((m) => (
-                  <div key={m.userId} className="py-3 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-semibold text-xs flex items-center justify-center uppercase">
-                        {(m.name ?? '?').slice(0, 2)}
-                      </div>
+              {hasUnexpectedShape(data, 'members', 'myTeamMembers') ? (
+                <UnexpectedShapeBanner context="team members" />
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {safeArray(data?.members, 'myTeamMembers').map((m) => (
+                    <div key={m.userId} className="py-3 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-semibold text-xs flex items-center justify-center uppercase">
+                          {safeInitials(m.name)}
+                        </div>
                       <div>
                         <span className="font-semibold text-slate-800 text-sm block">{m.name ?? 'Team member'}</span>
                         <span className="text-[11px] text-slate-400">
@@ -132,7 +136,8 @@ export const MyTeamPage: React.FC = () => {
                     </div>
                   </div>
                 ))}
-              </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

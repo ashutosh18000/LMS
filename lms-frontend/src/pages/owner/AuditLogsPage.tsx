@@ -1,11 +1,12 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../../lib/api-client';
-import { safeArray } from '../../lib/safe-data';
+import { safeArray, hasUnexpectedShape } from '../../lib/safe-data';
 import type { AuditLog } from '../../types/api';
 import { formatCalendarDate } from '../../lib/utils';
 import { Card, CardContent } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
+import { UnexpectedShapeBanner } from '../../components/ui/UnexpectedShapeBanner';
 import { HelpCircle, AlertCircle } from 'lucide-react';
 
 export const AuditLogsPage: React.FC = () => {
@@ -13,6 +14,7 @@ export const AuditLogsPage: React.FC = () => {
     queryKey: ['org-audit-logs'],
     queryFn: () => apiRequest('/org/audit-logs?limit=50'),
   });
+  const unexpectedShape = !isLoading && !error && hasUnexpectedShape(logsData, undefined, 'auditLogs');
   const logs: AuditLog[] = safeArray(logsData, 'auditLogs');
 
   return (
@@ -39,7 +41,9 @@ export const AuditLogsPage: React.FC = () => {
         </div>
       )}
 
-      {!isLoading && !error && logs.length === 0 && (
+      {unexpectedShape && <UnexpectedShapeBanner context="audit logs" />}
+
+      {!isLoading && !error && !unexpectedShape && logs.length === 0 && (
         <Card className="p-8 text-center text-slate-400">
           <p className="font-semibold text-slate-600 text-xs">No audit logs recorded yet.</p>
         </Card>
