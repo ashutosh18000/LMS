@@ -603,6 +603,72 @@ describe('Team Availability with Day Types & Schedule Resolution E2E', () => {
       expect(todayText).not.toContain(secretReason);
       expect(todayText).not.toContain(secretTypeName);
     });
+
+    it('deep-scans manager and peer responses (/notifications, availability, /dashboard/team) for zero schedule template name or Saturday mode text', async () => {
+      const org = await createOrg();
+      const manager = await createUserAndToken(org.id, Role.manager, 'mgr-priv@acme.com', { name: 'Manager Privacy' });
+      const peer1 = await createUserAndToken(org.id, Role.staff, 'peer1-priv@acme.com', {
+        name: 'Peer One',
+        managerId: manager.user.id,
+      });
+      const peer2 = await createUserAndToken(org.id, Role.staff, 'peer2-priv@acme.com', {
+        name: 'Peer Two',
+        managerId: manager.user.id,
+      });
+
+      const secretTemplateName = 'Saturday Half-Day Shift';
+      const tpl = await createScheduleTemplate(org.id, secretTemplateName, SaturdayMode.half, []);
+      await assignSchedule(peer1.user.id, tpl.id);
+      await assignSchedule(peer2.user.id, tpl.id);
+
+      const lt = await createLeaveType(org.id, 'Annual Leave', false);
+      const leaveReq = await createApprovedLeave(org.id, peer1.user, lt, '2026-11-10');
+
+      await prisma.notification.create({
+        data: {
+          orgId: org.id,
+          userId: manager.user.id,
+          type: 'leave_decided',
+          title: `${peer1.user.name}'s leave request was approved`,
+          body: 'Leave approved for 2026-11-10',
+          requestId: leaveReq.id,
+        },
+      });
+
+      const forbiddenTokens = [
+        secretTemplateName,
+        'Standard 5-day',
+        'Alternate Saturdays',
+        'saturdayMode',
+        'alternateOffWeeks',
+        'Saturday Half-Day',
+      ];
+
+      const endpointsToCheck = [
+        { token: manager.token, url: '/notifications' },
+        { token: manager.token, url: '/team/availability?from=2026-11-01&to=2026-11-30' },
+        { token: manager.token, url: '/team/availability/today' },
+        { token: manager.token, url: '/dashboard/team' },
+        { token: peer2.token, url: '/notifications' },
+        { token: peer2.token, url: '/my-team/availability/today' },
+      ];
+
+      for (const ep of endpointsToCheck) {
+        const res = await request(app.getHttpServer())
+          .get(ep.url)
+          .set('Authorization', `Bearer ${ep.token}`);
+        expect(res.status).toBe(200);
+
+        let text = JSON.stringify(res.body);
+        // Strip legitimate user names before scanning for template / Saturday mode leaks
+        for (const name of [manager.user.name, peer1.user.name, peer2.user.name]) {
+          text = text.split(name).join('');
+        }
+        for (const forbidden of forbiddenTokens) {
+          expect(text).not.toContain(forbidden);
+        }
+      }
+    });
   });
 
   // ===========================================================================
