@@ -115,7 +115,7 @@ describe('Balances Module E2E', () => {
   // 1. ALLOCATE BALANCES
   // ===========================================================================
   describe('POST /balances/allocate', () => {
-    it('allocates balances for eligible roles, skips owner and WFH, and is idempotent', async () => {
+    it('allocates balances for eligible roles including org_owner, skips WFH, and is idempotent', async () => {
       const { org, hrUser, token: hrToken } = await createOrgAndHrAdmin();
       const { user: staff } = await createStaffAndToken(org.id);
 
@@ -164,8 +164,8 @@ describe('Balances Module E2E', () => {
         .send({ year: 2026, dryRun: true });
 
       expect(dryRunRes.status).toBe(200);
-      expect(dryRunRes.body.created).toBe(2); // hrUser + staff
-      expect(dryRunRes.body.items).toHaveLength(2);
+      expect(dryRunRes.body.created).toBe(3); // hrUser + staff + org_owner
+      expect(dryRunRes.body.items).toHaveLength(3);
 
       // Verify no rows were actually created in DB
       const countBefore = await prisma.leaveBalance.count({
@@ -180,15 +180,15 @@ describe('Balances Module E2E', () => {
         .send({ year: 2026 });
 
       expect(actualRes.status).toBe(200);
-      expect(actualRes.body.created).toBe(2);
+      expect(actualRes.body.created).toBe(3);
       expect(actualRes.body.skipped).toBe(0);
 
       const countAfter = await prisma.leaveBalance.count({
         where: { orgId: org.id },
       });
-      expect(countAfter).toBe(2);
+      expect(countAfter).toBe(3);
 
-      // Idempotent rerun: created should be 0, skipped should be 2
+      // Idempotent rerun: created should be 0, skipped should be 3
       const rerunRes = await request(app.getHttpServer())
         .post('/balances/allocate')
         .set('Authorization', `Bearer ${hrToken}`)
@@ -196,7 +196,7 @@ describe('Balances Module E2E', () => {
 
       expect(rerunRes.status).toBe(200);
       expect(rerunRes.body.created).toBe(0);
-      expect(rerunRes.body.skipped).toBe(2);
+      expect(rerunRes.body.skipped).toBe(3);
 
       // Audit log entry verified
       const auditLogs = await prisma.auditLog.findMany({
@@ -864,6 +864,167 @@ describe('Balances Module E2E', () => {
       expect(blockedRes.body.message).toContain(
         'Cannot change financial year start month while balances exist',
       );
+    });
+  });
+
+  // ===========================================================================
+  // 8. ELIGIBLE USERS & OWNER BALANCE ADJUSTMENT RULES
+  // ===========================================================================
+  describe('GET /balances/eligible-users & Role-Scoped Adjustment', () => {
+    it('returns role-scoped active users (never self, never root) and blocks self-adjustment', async () => {
+      const { org, hrUser, token: hrToken } = await createOrgAndHrAdmin();
+      const { user: staff } = await createStaffAndToken(org.id, 'staff1@acme.com');
+
+      const hash = await passwordService.hash('Password123!');
+      const manager = await prisma.user.create({
+        data: {
+          orgId: org.id,
+          email: 'mgr@acme.com',
+          name: 'Manager User',
+          passwordHash: hash,
+          role: Role.manager,
+          mustChangePassword: false,
+          active: true,
+        },
+      });
+      const owner = await prisma.user.create({
+        data: {
+          orgId: org.id,
+          email: 'owner@acme.com',
+          name: 'Alice Owner',
+          passwordHash: hash,
+          role: Role.org_owner,
+          mustChangePassword: false,
+          active: true,
+        },
+      });
+      // Root user should never appear
+      await prisma.user.create({
+        data: {
+          orgId: null,
+          email: 'root@platform.com',
+          name: 'Root User',
+          passwordHash: hash,
+          role: Role.root,
+          mustChangePassword: false,
+          active: true,
+        },
+      });
+
+      const ownerLogin = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'owner@acme.com', password: 'Password123!' });
+      const ownerToken = ownerLogin.body.accessToken as string;
+
+      // 1. HR Admin eligible list: staff, manager, org_owner (not self, not root)
+      const hrEligibleRes = await request(app.getHttpServer())
+        .get('/balances/eligible-users')
+        .set('Authorization', `Bearer ${hrToken}`);
+      expect(hrEligibleRes.status).toBe(200);
+      const hrEligibleIds = hrEligibleRes.body.items.map((u: any) => u.id);
+      expect(hrEligibleIds).toContain(staff.id);
+      expect(hrEligibleIds).toContain(manager.id);
+      expect(hrEligibleIds).toContain(owner.id);
+      expect(hrEligibleIds).not.toContain(hrUser.id);
+      expect(hrEligibleRes.body.items.some((u: any) => u.role === Role.root)).toBe(false);
+
+      // 2. Org Owner eligible list: staff, manager, hr_admin (not self, not root)
+      const ownerEligibleRes = await request(app.getHttpServer())
+        .get('/balances/eligible-users')
+        .set('Authorization', `Bearer ${ownerToken}`);
+      expect(ownerEligibleRes.status).toBe(200);
+      const ownerEligibleIds = ownerEligibleRes.body.items.map((u: any) => u.id);
+      expect(ownerEligibleIds).toContain(staff.id);
+      expect(ownerEligibleIds).toContain(manager.id);
+      expect(ownerEligibleIds).toContain(hrUser.id);
+      expect(ownerEligibleIds).not.toContain(owner.id);
+      expect(ownerEligibleRes.body.items.some((u: any) => u.role === Role.root)).toBe(false);
+
+      // Create LeaveType and allocate
+      const pl = await prisma.leaveType.create({
+        data: {
+          orgId: org.id,
+          name: 'Paid Leave',
+          paid: true,
+          deductsBalance: true,
+          daysPerYear: new Prisma.Decimal(12),
+          halfDayAllowed: true,
+          active: true,
+        },
+      });
+
+      const allocRes = await request(app.getHttpServer())
+        .post('/balances/allocate')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ year: 2026 });
+      expect(allocRes.status).toBe(200);
+      expect(allocRes.body.created).toBe(4); // staff, manager, hrUser, owner
+
+      // 3. HR adjusts owner's balance -> 200 & audit log
+      const hrAdjOwner = await request(app.getHttpServer())
+        .post('/balances/adjust')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({
+          userId: owner.id,
+          leaveTypeId: pl.id,
+          year: 2026,
+          delta: 3,
+          reason: 'Owner balance credit',
+        });
+      expect(hrAdjOwner.status).toBe(200);
+      expect(Number(hrAdjOwner.body.allocated)).toBe(15);
+
+      const ownerAudit = await prisma.auditLog.findFirst({
+        where: {
+          orgId: org.id,
+          actorId: hrUser.id,
+          targetUserId: owner.id,
+          action: 'BALANCE_ADJUSTED',
+        },
+      });
+      expect(ownerAudit).toBeTruthy();
+
+      // 4. HR cannot adjust self -> 403 SELF_BALANCE_ADJUSTMENT_FORBIDDEN
+      const hrSelfAdj = await request(app.getHttpServer())
+        .post('/balances/adjust')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({
+          userId: hrUser.id,
+          leaveTypeId: pl.id,
+          year: 2026,
+          delta: 2,
+          reason: 'Self adjust attempt',
+        });
+      expect(hrSelfAdj.status).toBe(403);
+      expect(hrSelfAdj.body.code).toBe('SELF_BALANCE_ADJUSTMENT_FORBIDDEN');
+
+      // 5. Owner cannot adjust self -> 403 SELF_BALANCE_ADJUSTMENT_FORBIDDEN
+      const ownerSelfAdj = await request(app.getHttpServer())
+        .post('/balances/adjust')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          userId: owner.id,
+          leaveTypeId: pl.id,
+          year: 2026,
+          delta: 2,
+          reason: 'Owner self adjust attempt',
+        });
+      expect(ownerSelfAdj.status).toBe(403);
+      expect(ownerSelfAdj.body.code).toBe('SELF_BALANCE_ADJUSTMENT_FORBIDDEN');
+
+      // 6. Owner can adjust HR Admin's balance -> 200
+      const ownerAdjHr = await request(app.getHttpServer())
+        .post('/balances/adjust')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          userId: hrUser.id,
+          leaveTypeId: pl.id,
+          year: 2026,
+          delta: 1,
+          reason: 'HR bonus day',
+        });
+      expect(ownerAdjHr.status).toBe(200);
+      expect(Number(ownerAdjHr.body.allocated)).toBe(13);
     });
   });
 });
