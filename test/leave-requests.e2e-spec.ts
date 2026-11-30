@@ -1389,9 +1389,9 @@ describe('Leave Requests Module E2E', () => {
   // 8. ROLES & AUTHORIZATION
   // ===========================================================================
   describe('Roles & Permissions', () => {
-    it('forbids org_owner and root from applying for leave with 403', async () => {
+    it('forbids root from applying for leave with 403 and auto-approves org_owner', async () => {
       const org = await createOrg();
-      const { token: ownerToken } = await createUserAndToken(
+      const { user: owner, token: ownerToken } = await createUserAndToken(
         org.id,
         Role.org_owner,
         'owner@acme.com',
@@ -1402,8 +1402,9 @@ describe('Leave Requests Module E2E', () => {
         'root@platform.com',
       );
       const cl = await createLeaveType(org.id, { name: 'Casual Leave' });
+      await setLeaveBalance(owner.id, cl.id, 2026, 10);
 
-      // Org owner
+      // Org owner auto-approves
       const res1 = await request(app.getHttpServer())
         .post('/leave-requests')
         .set('Authorization', `Bearer ${ownerToken}`)
@@ -1418,9 +1419,8 @@ describe('Leave Requests Module E2E', () => {
             },
           ],
         });
-      expect(res1.status).toBe(403);
-      expect(res1.body.code).toBe('OWNER_CANNOT_APPLY_LEAVE');
-      expect(res1.body.message).toContain('Organization owners cannot apply for leave');
+      expect(res1.status).toBe(201);
+      expect(res1.body.status).toBe(RequestStatus.approved);
 
       // Root
       const res2 = await request(app.getHttpServer())
