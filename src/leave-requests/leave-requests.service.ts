@@ -74,7 +74,8 @@ export interface CreateRequestOptions {
   createdBy: string;
   reason: string;
   autoApprove?: boolean;
-  decisionComment?: string;
+  decidedBy?: string | null;
+  decisionComment?: string | null;
   prepared: PreparedRequest;
 }
 
@@ -725,6 +726,19 @@ export class LeaveRequestsService {
     }
 
     const isAuto = options.autoApprove === true;
+    const decisionDate = new Date();
+    const resolvedDecidedBy = isAuto
+      ? options.decidedBy !== undefined
+        ? options.decidedBy
+        : options.createdBy
+      : null;
+    const resolvedDecisionComment = isAuto
+      ? options.decisionComment !== undefined
+        ? options.decisionComment
+        : options.decidedBy === null
+          ? null
+          : 'Approved via on-behalf application'
+      : null;
 
     // Create LeaveRequest header
     const leaveRequest = await tx.leaveRequest.create({
@@ -734,11 +748,9 @@ export class LeaveRequestsService {
         createdBy: options.createdBy,
         reason: options.reason,
         status: isAuto ? RequestStatus.approved : RequestStatus.pending,
-        decidedBy: isAuto ? options.createdBy : null,
-        decidedAt: isAuto ? new Date() : null,
-        decisionComment: isAuto
-          ? options.decisionComment ?? 'Approved via on-behalf application'
-          : null,
+        decidedBy: resolvedDecidedBy,
+        decidedAt: isAuto ? decisionDate : null,
+        decisionComment: resolvedDecisionComment,
         spanDays: totalSpanDays,
         countedDays: new Prisma.Decimal(totalCountedDays),
       },
@@ -748,7 +760,6 @@ export class LeaveRequestsService {
       id: randomUUID(),
       segment,
     }));
-    const decisionDate = new Date();
     await tx.leaveSegment.createMany({
       data: segmentsWithIds.map(({ id, segment }) => ({
         id,
@@ -761,11 +772,9 @@ export class LeaveRequestsService {
         portion: segment.portion,
         countedDays: new Prisma.Decimal(segment.countedDays),
         status: isAuto ? SegmentStatus.approved : SegmentStatus.pending,
-        decidedBy: isAuto ? options.createdBy : null,
+        decidedBy: resolvedDecidedBy,
         decidedAt: isAuto ? decisionDate : null,
-        decisionComment: isAuto
-          ? options.decisionComment ?? 'Approved via on-behalf application'
-          : null,
+        decisionComment: resolvedDecisionComment,
       })),
     });
     await tx.leaveSegmentDay.createMany({
@@ -838,25 +847,67 @@ export class LeaveRequestsService {
     role: Role,
     dto: CreateLeaveRequestDto,
   ) {
-    if (role === Role.org_owner || role === Role.root) {
+    if (role === Role.root) {
       throw new ForbiddenException({
         statusCode: 403,
         code: 'OWNER_CANNOT_APPLY_LEAVE',
-        message: 'Organization owners cannot apply for leave',
+        message: 'Platform root users cannot apply for leave',
       });
     }
 
+    const isOwnerAutoApprove = role === Role.org_owner;
     const prepared = await this.processAndValidateRequest(userId, orgId, dto);
     await this.validateBalances(userId, prepared);
     const requestId = await this.prisma.$transaction(
       async (tx) => {
-        return this.createRequest(tx, {
+        const id = await this.createRequest(tx, {
           targetUserId: userId,
           orgId,
           createdBy: userId,
           reason: dto.reason,
+          autoApprove: isOwnerAutoApprove,
+          decidedBy: isOwnerAutoApprove ? null : undefined,
+          decisionComment: isOwnerAutoApprove ? null : undefined,
           prepared,
         });
+
+        if (isOwnerAutoApprove) {
+          const owner = await tx.user.findUnique({
+            where: { id: userId },
+            select: { id: true, name: true },
+          });
+
+          await this.auditService.log(
+            {
+              orgId,
+              actorId: userId,
+              targetUserId: userId,
+              action: AuditAction.LEAVE_AUTO_APPROVED,
+              metadata: {
+                requestId: id,
+                countedDays: prepared.totalCountedDays,
+                segmentsCount: prepared.processedSegments.length,
+              },
+            },
+            tx,
+          );
+
+          await this.notificationsService.createOwnerAutoApprovedNotifications(tx, {
+            orgId,
+            requestId: id,
+            owner: {
+              id: userId,
+              name: owner?.name ?? 'Organization Owner',
+            },
+            segments: prepared.processedSegments.map((s) => ({
+              startDate: s.startDate,
+              endDate: s.endDate,
+              portion: s.portion,
+            })),
+          });
+        }
+
+        return id;
       },
     );
     return this.findCreatedRequest(requestId);
@@ -872,11 +923,11 @@ export class LeaveRequestsService {
     role: Role,
     dto: CreateLeaveRequestDto,
   ) {
-    if (role === Role.org_owner || role === Role.root) {
+    if (role === Role.root) {
       throw new ForbiddenException({
         statusCode: 403,
         code: 'OWNER_CANNOT_APPLY_LEAVE',
-        message: 'Organization owners cannot apply for leave',
+        message: 'Platform root users cannot apply for leave',
       });
     }
 
@@ -1132,13 +1183,22 @@ export class LeaveRequestsService {
     if (!request || request.userId !== userId) {
       throw new NotFoundException('Leave request not found');
     }
-    if (request.status !== RequestStatus.pending) {
+    const isOwnerApprovedCancel =
+      request.user.role === Role.org_owner && request.status === RequestStatus.approved;
+    if (request.status !== RequestStatus.pending && !isOwnerApprovedCancel) {
       throw new LeaveRequestException(
         HttpStatus.CONFLICT,
         'CANNOT_CANCEL_REQUEST',
         `Only pending requests can be cancelled. Current status: ${request.status}`,
       );
     }
+
+    const expectedStatus = isOwnerApprovedCancel
+      ? RequestStatus.approved
+      : RequestStatus.pending;
+    const expectedSegmentStatus = isOwnerApprovedCancel
+      ? SegmentStatus.approved
+      : SegmentStatus.pending;
 
     const balances = this.calculateBalanceAmountsFromDays(
       request.organization?.financialYearStartMonth ?? 4,
@@ -1156,7 +1216,7 @@ export class LeaveRequestsService {
             id,
             orgId,
             userId,
-            status: RequestStatus.pending,
+            status: expectedStatus,
           },
           data: {
             status: RequestStatus.cancelled,
@@ -1168,13 +1228,13 @@ export class LeaveRequestsService {
           throw new LeaveRequestException(
             HttpStatus.CONFLICT,
             'CANNOT_CANCEL_REQUEST',
-            'Request was updated concurrently or is no longer pending',
+            'Request was updated concurrently or cannot be cancelled',
           );
         }
 
-        // Cancel pending segments
+        // Cancel segments
         await tx.leaveSegment.updateMany({
-          where: { requestId: id, status: SegmentStatus.pending },
+          where: { requestId: id, status: expectedSegmentStatus },
           data: { status: SegmentStatus.cancelled },
         });
 
@@ -1185,18 +1245,23 @@ export class LeaveRequestsService {
         });
 
         for (const b of balances) {
-          await this.balancesService.release(tx, userId, b.leaveTypeId, b.year, b.amount);
+          if (isOwnerApprovedCancel) {
+            await this.balancesService.refund(tx, userId, b.leaveTypeId, b.year, b.amount);
+          } else {
+            await this.balancesService.release(tx, userId, b.leaveTypeId, b.year, b.amount);
+          }
         }
 
         // Send cancellation notifications
         await this.notificationsService.createCancellationNotifications(tx, {
           orgId,
           requestId: id,
-          cancelledBy: 'staff',
+          cancelledBy: isOwnerApprovedCancel ? 'owner' : 'staff',
           actorId: userId,
           requester: {
             id: request.user.id,
             name: request.user.name,
+            role: request.user.role,
             managerId: request.user.managerId,
           },
           segments: request.segments.map((s) => ({

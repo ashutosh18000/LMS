@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { NotificationType, Portion, Prisma, RequestStatus, SegmentStatus } from '@prisma/client';
+import { NotificationType, Portion, Prisma, RequestStatus, Role, SegmentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { QueryNotificationsDto } from './dto/query-notifications.dto';
 import {
@@ -36,11 +36,12 @@ export interface DecisionNotificationInput {
 export interface CancellationNotificationInput {
   orgId: string;
   requestId: string;
-  cancelledBy: 'staff' | 'hr';
+  cancelledBy: 'staff' | 'hr' | 'owner';
   actorId?: string;
   requester: {
     id: string;
     name: string;
+    role?: Role;
     managerId?: string | null;
   };
   segments: Array<{
@@ -49,6 +50,71 @@ export interface CancellationNotificationInput {
     endDate: string | Date;
     portion: Portion;
   }>;
+}
+
+export interface OwnerAutoApprovedNotificationInput {
+  orgId: string;
+  requestId: string;
+  owner: {
+    id: string;
+    name: string;
+  };
+  segments: Array<{
+    startDate: string | Date;
+    endDate: string | Date;
+    portion: Portion;
+  }>;
+}
+
+const SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+function formatShortDate(d: string | Date): string {
+  const iso = typeof d === 'string' ? d : DateUtil.format(d);
+  const [, mStr, dStr] = iso.split('-');
+  const monthIdx = parseInt(mStr, 10) - 1;
+  const dayNum = parseInt(dStr, 10);
+  return `${dayNum} ${SHORT_MONTHS[monthIdx] ?? mStr}`;
+}
+
+function formatPortionLabel(portion: Portion): string {
+  if (portion === Portion.full) return 'Full Day';
+  if (portion === Portion.first_half) return 'First Half';
+  return 'Second Half';
+}
+
+function buildSanitizedOwnerLeaveSummary(
+  ownerName: string,
+  verb: 'will be on leave' | 'cancelled leave',
+  segments: Array<{ startDate: string | Date; endDate: string | Date; portion: Portion }>,
+): { title: string; body: string } {
+  const sortedStarts = segments
+    .map((s) => (typeof s.startDate === 'string' ? s.startDate : DateUtil.format(s.startDate)))
+    .sort();
+  const sortedEnds = segments
+    .map((s) => (typeof s.endDate === 'string' ? s.endDate : DateUtil.format(s.endDate)))
+    .sort();
+
+  const overallStart = sortedStarts[0];
+  const overallEnd = sortedEnds[sortedEnds.length - 1];
+  const startLabel = formatShortDate(overallStart);
+  const endLabel = formatShortDate(overallEnd);
+
+  const title =
+    overallStart === overallEnd
+      ? `${ownerName} ${verb} on ${startLabel}`
+      : `${ownerName} ${verb} from ${startLabel} to ${endLabel}`;
+
+  const bodyLines = segments.map((seg) => {
+    const sDate = formatShortDate(seg.startDate);
+    const eDate = formatShortDate(seg.endDate);
+    const dateRange = sDate === eDate ? sDate : `${sDate} to ${eDate}`;
+    return `- ${dateRange} (${formatPortionLabel(seg.portion)})`;
+  });
+
+  return { title, body: bodyLines.join('\n') };
 }
 
 @Injectable()
@@ -258,8 +324,52 @@ export class NotificationsService {
   }
 
   /**
-   * Creates notifications when a leave request is cancelled (by staff or by HR cancel-approved) using createMany.
-   * If user cancels their own request, no notification is sent to themself (only to manager).
+   * Creates notifications for active HR Admins when an org_owner's leave is auto-approved.
+   * Strictly sanitized: ONLY owner name, dates, and full/half portion.
+   * NEVER includes reason, leave type name, balance, or comment.
+   * Never sent to the owner (actor), managers, or staff.
+   */
+  async createOwnerAutoApprovedNotifications(
+    tx: Prisma.TransactionClient,
+    input: OwnerAutoApprovedNotificationInput,
+  ): Promise<void> {
+    const { orgId, requestId, owner, segments } = input;
+    if (segments.length === 0) return;
+
+    const hrAdmins = await tx.user.findMany({
+      where: {
+        orgId,
+        role: Role.hr_admin,
+        active: true,
+        id: { not: owner.id },
+      },
+      select: { id: true },
+    });
+
+    if (hrAdmins.length === 0) return;
+
+    const { title, body } = buildSanitizedOwnerLeaveSummary(
+      owner.name,
+      'will be on leave',
+      segments,
+    );
+
+    await tx.notification.createMany({
+      data: hrAdmins.map((hr) => ({
+        orgId,
+        userId: hr.id,
+        type: NotificationType.leave_decided,
+        title,
+        body,
+        requestId,
+      })),
+    });
+  }
+
+  /**
+   * Creates notifications when a leave request is cancelled (by staff, owner, or HR cancel-approved) using createMany.
+   * If user cancels their own request, no notification is sent to themself.
+   * When an org_owner cancels, active HR Admins are notified (sanitized: name, dates, portion only).
    */
   async createCancellationNotifications(
     tx: Prisma.TransactionClient,
@@ -267,6 +377,43 @@ export class NotificationsService {
   ): Promise<void> {
     const { orgId, requestId, cancelledBy, actorId, requester, segments } = input;
     const notificationsToInsert: Prisma.NotificationCreateManyInput[] = [];
+
+    // Owner cancellation: notify active HR Admins only (never owner, manager, or staff)
+    if (cancelledBy === 'owner' || requester.role === Role.org_owner) {
+      const hrAdmins = await tx.user.findMany({
+        where: {
+          orgId,
+          role: Role.hr_admin,
+          active: true,
+          ...(actorId ? { id: { not: actorId } } : {}),
+        },
+        select: { id: true },
+      });
+
+      if (hrAdmins.length > 0 && segments.length > 0) {
+        const { title, body } = buildSanitizedOwnerLeaveSummary(
+          requester.name,
+          'cancelled leave',
+          segments,
+        );
+
+        for (const hr of hrAdmins) {
+          notificationsToInsert.push({
+            orgId,
+            userId: hr.id,
+            type: NotificationType.leave_cancelled,
+            title,
+            body,
+            requestId,
+          });
+        }
+      }
+
+      if (notificationsToInsert.length > 0) {
+        await tx.notification.createMany({ data: notificationsToInsert });
+      }
+      return;
+    }
 
     // 1. Staff Notification:
     // Only sent if staff is NOT the actor who cancelled the request (e.g. HR cancelled an approved request)

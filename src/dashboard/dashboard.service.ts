@@ -61,19 +61,6 @@ export class DashboardService {
       date: DateUtil.format(h.date),
     }));
 
-    // Org Owner does not have personal leave balances or leave requests
-    if (caller.role === Role.org_owner) {
-      return {
-        balances: [],
-        upcomingLeaves: [],
-        pendingRequests: {
-          count: 0,
-          items: [],
-        },
-        upcomingHolidays,
-      };
-    }
-
     // A. Balances for current leave year
     const curYear = this.leaveYearService.leaveYearOf(
       today,
