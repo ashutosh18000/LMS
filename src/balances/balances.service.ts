@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -47,12 +48,12 @@ export class BalancesService {
       throw new NotFoundException('Organization not found');
     }
 
-    // Eligible users: staff, manager, hr_admin, active
+    // Eligible users: staff, manager, hr_admin, org_owner, active
     const users = await this.prisma.user.findMany({
       where: {
         orgId,
         active: true,
-        role: { in: [Role.staff, Role.manager, Role.hr_admin] },
+        role: { in: [Role.staff, Role.manager, Role.hr_admin, Role.org_owner] },
       },
       select: {
         id: true,
@@ -192,14 +193,68 @@ export class BalancesService {
   }
 
   /**
+   * Returns active employees eligible for manual balance adjustment by the caller.
+   * - hr_admin: active staff, manager, org_owner (never self)
+   * - org_owner (or root): active staff, manager, hr_admin (never self)
+   * - root is never included in the returned list.
+   */
+  async getAdjustmentEligibleUsers(
+    actorId: string,
+    actorRole: Role,
+    orgId: string,
+  ) {
+    const allowedRoles =
+      actorRole === Role.hr_admin
+        ? [Role.staff, Role.manager, Role.org_owner]
+        : [Role.staff, Role.manager, Role.hr_admin];
+
+    const items = await this.prisma.user.findMany({
+      where: {
+        orgId,
+        active: true,
+        id: { not: actorId },
+        role: { in: allowedRoles },
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        department: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    return { items };
+  }
+
+  /**
    * 2. POST /balances/adjust
    * Manually adjusts employee leave balance (positive or negative).
    * Resulting available balance (allocated - used - pending) must never be negative.
    */
-  async adjustBalance(actorId: string, orgId: string, dto: AdjustBalanceDto) {
+  async adjustBalance(
+    actorId: string,
+    actorRole: Role,
+    orgId: string,
+    dto: AdjustBalanceDto,
+  ) {
     if (dto.delta === 0) {
       throw new BadRequestException('Adjustment delta cannot be 0');
     }
+
+    if (actorId === dto.userId) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'SELF_BALANCE_ADJUSTMENT_FORBIDDEN',
+        message: 'You cannot adjust your own leave balance',
+      });
+    }
+
+    const allowedTargetRoles =
+      actorRole === Role.hr_admin
+        ? [Role.staff, Role.manager, Role.org_owner]
+        : [Role.staff, Role.manager, Role.hr_admin];
 
     // Verify user belongs to same org and has eligible role
     const user = await this.prisma.user.findFirst({
@@ -207,7 +262,7 @@ export class BalancesService {
         id: dto.userId,
         orgId,
         active: true,
-        role: { in: [Role.staff, Role.manager, Role.hr_admin] },
+        role: { in: allowedTargetRoles },
       },
     });
 
@@ -910,7 +965,8 @@ export class BalancesService {
     if (
       user.role !== Role.staff &&
       user.role !== Role.manager &&
-      user.role !== Role.hr_admin
+      user.role !== Role.hr_admin &&
+      user.role !== Role.org_owner
     ) {
       return;
     }

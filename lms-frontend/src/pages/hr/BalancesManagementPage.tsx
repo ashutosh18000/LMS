@@ -22,8 +22,8 @@ export const BalancesManagementPage: React.FC = () => {
 
   // Fetch users & leave types for adjustments
   const { data: usersData } = useQuery<{ items: User[] }>({
-    queryKey: ['hr-users-all'],
-    queryFn: () => apiRequest<{ items: User[] }>('/users?limit=100'),
+    queryKey: ['balance-adjustment-eligible-users'],
+    queryFn: () => apiRequest<{ items: User[] }>('/balances/eligible-users'),
   });
 
   const { data: leaveTypes = [] } = useQuery<LeaveType[]>({

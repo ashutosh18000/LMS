@@ -44,10 +44,28 @@ export class BalancesController {
   @Post('adjust')
   async adjustBalance(
     @CurrentUser('id') actorId: string,
+    @CurrentUser('role') actorRole: Role,
     @CurrentUser('orgId') orgId: string,
     @Body() dto: AdjustBalanceDto,
   ) {
-    return this.balancesService.adjustBalance(actorId, orgId, dto);
+    return this.balancesService.adjustBalance(actorId, actorRole, orgId, dto);
+  }
+
+  /**
+   * 2b. GET /balances/eligible-users
+   * Returns active employees eligible for manual balance adjustment by the caller.
+   */
+  @Get('eligible-users')
+  async getAdjustmentEligibleUsers(
+    @CurrentUser('id') actorId: string,
+    @CurrentUser('role') actorRole: Role,
+    @CurrentUser('orgId') orgId: string,
+  ) {
+    return this.balancesService.getAdjustmentEligibleUsers(
+      actorId,
+      actorRole,
+      orgId,
+    );
   }
 
   /**
