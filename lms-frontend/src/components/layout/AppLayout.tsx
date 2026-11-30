@@ -7,16 +7,18 @@ import { safeInitials, safeString } from '../../lib/safe-data';
 import { ErrorBoundary } from '../ErrorBoundary';
 import {
   Calendar,
-  Clock,
+  CalendarClock,
+  ClipboardList,
   Compass,
   FileCheck,
   FileText,
-  HelpCircle,
   Home,
   Layers,
+  ListTodo,
   LogOut,
   Menu,
   PieChart,
+  RefreshCw,
   Settings,
   Shield,
   ShieldAlert,
@@ -98,7 +100,7 @@ export const AppLayout: React.FC = () => {
                   Apply Leave / WFH
                 </NavLink>
                 <NavLink to="/my-requests" className={navClass}>
-                  <Clock className="w-4 h-4" />
+                  <ListTodo className="w-4 h-4" />
                   My Requests
                 </NavLink>
                 <NavLink to="/holidays" className={navClass}>
@@ -158,7 +160,7 @@ export const AppLayout: React.FC = () => {
                   Leave Types
                 </NavLink>
                 <NavLink to="/hr/schedules" className={navClass}>
-                  <Clock className="w-4 h-4" />
+                  <CalendarClock className="w-4 h-4" />
                   Work Schedules
                 </NavLink>
                 <NavLink to="/hr/holidays" className={navClass}>
@@ -170,7 +172,7 @@ export const AppLayout: React.FC = () => {
                   Balances & Adjustments
                 </NavLink>
                 <NavLink to="/hr/carry-forward" className={navClass}>
-                  <Clock className="w-4 h-4" />
+                  <RefreshCw className="w-4 h-4" />
                   Year-End Carry Forward
                 </NavLink>
                 <NavLink to="/hr/reports" className={navClass}>
@@ -199,7 +201,7 @@ export const AppLayout: React.FC = () => {
                   Transfer Ownership
                 </NavLink>
                 <NavLink to="/org/audit-logs" className={navClass}>
-                  <HelpCircle className="w-4 h-4" />
+                  <ClipboardList className="w-4 h-4" />
                   Audit Trail
                 </NavLink>
               </>

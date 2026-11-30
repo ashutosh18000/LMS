@@ -7,6 +7,7 @@ import { getTodayDateString, formatCalendarDate } from '../../lib/utils';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Plus, Trash2, Calculator, Send, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 interface SegmentFormState {
   leaveTypeId: string;
@@ -16,6 +17,7 @@ interface SegmentFormState {
 }
 
 export const ApplyLeavePage: React.FC = () => {
+  const { isOrgOwner } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -173,6 +175,13 @@ export const ApplyLeavePage: React.FC = () => {
           Combine multiple leave types and date ranges in a single request (e.g. Leave &bull; WFH &bull; Leave)
         </p>
       </div>
+
+      {isOrgOwner && (
+        <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs flex items-center gap-2.5">
+          <Info className="w-4 h-4 text-blue-600 shrink-0" />
+          <span>As the organization owner, your leave is recorded automatically and HR is informed.</span>
+        </div>
+      )}
 
       {/* Error Alert Box */}
       {errorDetails && (

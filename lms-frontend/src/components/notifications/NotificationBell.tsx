@@ -145,7 +145,13 @@ export const NotificationBell: React.FC = () => {
     if (n.requestId) {
       if (user?.role === 'manager') {
         navigate('/team/availability');
-      } else if (user?.role === 'hr_admin' || user?.role === 'org_owner') {
+      } else if (user?.role === 'hr_admin') {
+        if (n.title?.startsWith('Leave Request Decision:')) {
+          navigate('/my-requests');
+        } else {
+          navigate('/hr/dashboard');
+        }
+      } else if (user?.role === 'org_owner') {
         navigate('/hr/approvals');
       } else {
         navigate('/my-requests');

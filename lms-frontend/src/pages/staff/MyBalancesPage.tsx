@@ -49,7 +49,15 @@ export const MyBalancesPage: React.FC = () => {
         </div>
       )}
 
-      {data && (
+      {data && (data.items ?? []).length === 0 && (
+        <Card>
+          <CardContent className="p-8 text-center text-sm text-slate-500">
+            No balances allocated yet
+          </CardContent>
+        </Card>
+      )}
+
+      {data && (data.items ?? []).length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {(data.items ?? []).map((b) => (
             <Card key={b.leaveTypeId} className="overflow-hidden">

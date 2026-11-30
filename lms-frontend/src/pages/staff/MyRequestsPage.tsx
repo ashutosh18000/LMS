@@ -8,8 +8,10 @@ import { Card, CardContent } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Modal } from '../../components/ui/modal';
 import { Clock, Eye, XCircle, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 export const MyRequestsPage: React.FC = () => {
+  const { isOrgOwner } = useAuth();
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [selectedRequest, setSelectedRequest] = useState<MyLeaveRequestItem | null>(null);
@@ -136,7 +138,7 @@ export const MyRequestsPage: React.FC = () => {
                     >
                       <Eye className="w-3.5 h-3.5 mr-1" /> View Details
                     </Button>
-                    {req.status === 'pending' && (
+                    {(req.status === 'pending' || (isOrgOwner && req.status === 'approved')) && (
                       <Button
                         variant="destructive"
                         size="sm"
@@ -239,7 +241,7 @@ export const MyRequestsPage: React.FC = () => {
         isOpen={!!cancelTargetId}
         onClose={() => setCancelTargetId(null)}
         title="Confirm Cancellation"
-        description="Are you sure you want to cancel this pending leave request?"
+        description="Are you sure you want to cancel this leave request?"
       >
         <div className="space-y-4 pt-2">
           <p className="text-xs text-slate-600">

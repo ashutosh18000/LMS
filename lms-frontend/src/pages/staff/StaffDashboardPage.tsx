@@ -67,8 +67,15 @@ export const StaffDashboardPage: React.FC = () => {
         <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wider mb-3">
           Your Leave Balances
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {(data.balances ?? []).map((b) => (
+        {(data.balances ?? []).length === 0 ? (
+          <Card>
+            <CardContent className="p-6 text-center text-xs text-slate-500">
+              No balances allocated yet
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {(data.balances ?? []).map((b) => (
             <Card key={b.leaveTypeId} className="hover:shadow-md transition-shadow">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
@@ -123,7 +130,8 @@ export const StaffDashboardPage: React.FC = () => {
               </CardContent>
             </Card>
           ))}
-        </div>
+          </div>
+        )}
       </section>
 
       {/* Requests & Upcoming Leaves Split */}
