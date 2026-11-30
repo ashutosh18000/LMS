@@ -379,7 +379,7 @@ async function seedDemoData() {
   const currentLeaveYear = 2026;
   const balanceLeaveTypes = ['Casual Leave', 'Sick Leave', 'Earned Leave'];
   const eligibleUsers = [
-    ...usersToSeed.filter((u) => u.role !== Role.org_owner),
+    ...usersToSeed,
     ...staffToSeed,
   ];
 
@@ -433,7 +433,8 @@ async function seedDemoData() {
     return dates;
   }
 
-  const upcomingWorkdays = getNextWorkingDates(new Date(), 8);
+  const upcomingWorkdays = getNextWorkingDates(new Date(), 10);
+  const ownerUser = userMap.get('owner@acme.com');
   const staff1 = userMap.get('staff1@acme.com');
   const staff2 = userMap.get('staff2@acme.com');
   const casualLeave = leaveTypeMap.get('Casual Leave');
@@ -518,6 +519,17 @@ async function seedDemoData() {
         },
       ],
     },
+    {
+      user: ownerUser,
+      reason: '[seed-demo:owner-approved] Executive offsite & personal time',
+      segments: [
+        {
+          leaveType: casualLeave,
+          dates: [upcomingWorkdays[7], upcomingWorkdays[8]],
+          status: SegmentStatus.approved,
+        },
+      ],
+    },
   ];
 
   for (const spec of sampleRequests) {
@@ -533,6 +545,7 @@ async function seedDemoData() {
     const spanDays = Math.round((maxDate.getTime() - minDate.getTime()) / 86400_000) + 1;
     const totalCountedDays = spec.segments.reduce((acc, s) => acc + s.dates.length, 0);
     const isDecided = derivedStatus !== RequestStatus.pending;
+    const isOwnerAutoApproved = spec.user.role === Role.org_owner;
 
     await prisma.$transaction(async (tx) => {
       const req = await tx.leaveRequest.create({
@@ -544,7 +557,7 @@ async function seedDemoData() {
           spanDays,
           countedDays: new Decimal(totalCountedDays),
           createdBy: spec.user.id,
-          decidedBy: isDecided ? hrUser.id : null,
+          decidedBy: isOwnerAutoApproved ? null : isDecided ? hrUser.id : null,
           decidedAt: isDecided ? new Date() : null,
         },
       });
@@ -564,7 +577,11 @@ async function seedDemoData() {
             portion: Portion.full,
             countedDays: new Decimal(segSpec.dates.length),
             status: segSpec.status,
-            decidedBy: segSpec.status !== SegmentStatus.pending ? hrUser.id : null,
+            decidedBy: isOwnerAutoApproved
+              ? null
+              : segSpec.status !== SegmentStatus.pending
+                ? hrUser.id
+                : null,
             decidedAt: segSpec.status !== SegmentStatus.pending ? new Date() : null,
             decisionComment: segSpec.comment ?? null,
           },
@@ -599,7 +616,34 @@ async function seedDemoData() {
         }
       }
 
-      if (isDecided && notifSegments.length > 0) {
+      if (isOwnerAutoApproved && notifSegments.length > 0) {
+        await tx.auditLog.create({
+          data: {
+            orgId: org.id,
+            actorId: spec.user.id,
+            targetUserId: spec.user.id,
+            action: 'LEAVE_AUTO_APPROVED',
+            metadata: {
+              requestId: req.id,
+              countedDays: totalCountedDays,
+              source: 'seed-demo',
+            },
+          },
+        });
+        await notificationsService.createOwnerAutoApprovedNotifications(tx as any, {
+          orgId: org.id,
+          requestId: req.id,
+          owner: {
+            id: spec.user.id,
+            name: spec.user.name,
+          },
+          segments: notifSegments.map((s) => ({
+            startDate: s.startDate,
+            endDate: s.endDate,
+            portion: s.portion,
+          })),
+        });
+      } else if (isDecided && notifSegments.length > 0) {
         await notificationsService.createDecisionNotifications(tx as any, {
           orgId: org.id,
           requestId: req.id,
