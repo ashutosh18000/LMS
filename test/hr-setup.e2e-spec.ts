@@ -653,6 +653,110 @@ describe('HR Setup Modules E2E (Users, Schedules, LeaveTypes, Holidays)', () => 
 
       expect(patchRes.status).toBe(400);
     });
+
+    it('supports unpaid leave (paid=false, deductsBalance=false, daysPerYear=null) with zero balance, approval, and keeps INSUFFICIENT_BALANCE for normal types', async () => {
+      const { org, token: hrToken } = await createOrgAndHrAdmin();
+      const { user: staff, token: staffToken } = await createStaffAndToken(org.id);
+
+      // 1. Create Unpaid Leave with daysPerYear: null
+      const unpaidRes = await request(app.getHttpServer())
+        .post('/leave-types')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({
+          name: 'Unpaid Leave',
+          paid: false,
+          deductsBalance: false,
+          daysPerYear: null,
+          carryForwardMax: 0,
+          isWfh: false,
+          halfDayAllowed: true,
+        });
+      expect(unpaidRes.status).toBe(201);
+      expect(unpaidRes.body.paid).toBe(false);
+      expect(unpaidRes.body.deductsBalance).toBe(false);
+      expect(unpaidRes.body.daysPerYear).toBeNull();
+
+      // 2. Create normal paid leave type with deductsBalance=true
+      const paidRes = await request(app.getHttpServer())
+        .post('/leave-types')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({
+          name: 'Paid Annual',
+          paid: true,
+          deductsBalance: true,
+          daysPerYear: 12,
+          carryForwardMax: 0,
+          isWfh: false,
+          halfDayAllowed: false,
+        });
+      expect(paidRes.status).toBe(201);
+
+      // Give staff 1 day balance for Paid Annual
+      await prisma.leaveBalance.create({
+        data: {
+          orgId: org.id,
+          userId: staff.id,
+          leaveTypeId: paidRes.body.id,
+          year: 2026,
+          allocated: 1,
+          used: 0,
+          pending: 0,
+        },
+      });
+
+      // 3. Staff applies for Unpaid Leave with zero balance row -> 201 Created
+      const applyUnpaid = await request(app.getHttpServer())
+        .post('/leave-requests')
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({
+          reason: 'Personal unpaid leave',
+          segments: [
+            {
+              leaveTypeId: unpaidRes.body.id,
+              startDate: '2026-12-07',
+              endDate: '2026-12-08',
+              portion: 'full',
+            },
+          ],
+        });
+      expect(applyUnpaid.status).toBe(201);
+      expect(applyUnpaid.body.status).toBe('pending');
+      expect(Number(applyUnpaid.body.countedDays)).toBe(2);
+
+      // 4. HR approves the unpaid leave request -> 200 OK
+      const approveRes = await request(app.getHttpServer())
+        .post(`/approvals/${applyUnpaid.body.id}/decide`)
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({
+          decisions: [
+            {
+              segmentId: applyUnpaid.body.segments[0].id,
+              action: 'approve',
+              comment: 'Approved unpaid leave',
+            },
+          ],
+        });
+      expect(approveRes.status).toBe(200);
+      expect(approveRes.body.status).toBe('approved');
+
+      // 5. Normal leave type exceeding balance (2 days requested vs 1 available) -> 400 INSUFFICIENT_BALANCE
+      const applyPaidTooMuch = await request(app.getHttpServer())
+        .post('/leave-requests')
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({
+          reason: 'Exceeds paid balance',
+          segments: [
+            {
+              leaveTypeId: paidRes.body.id,
+              startDate: '2026-12-14',
+              endDate: '2026-12-15',
+              portion: 'full',
+            },
+          ],
+        });
+      expect(applyPaidTooMuch.status).toBe(400);
+      expect(applyPaidTooMuch.body.code).toBe('INSUFFICIENT_BALANCE');
+    });
   });
 
   // ===========================================================================
