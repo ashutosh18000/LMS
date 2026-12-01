@@ -263,6 +263,17 @@ describe('Platform (Root) & Org (Owner) Modules E2E', () => {
         .send({ reason: 'Payment received' })
         .expect(200);
 
+      // Verify ORG_SUSPENDED and ORG_ACTIVATED audit logs with reason
+      const suspendAudit = await prisma.auditLog.findFirst({
+        where: { orgId: org.id, action: 'ORG_SUSPENDED' },
+      });
+      expect(suspendAudit?.reason).toBe('Non-payment of subscription');
+
+      const activateAudit = await prisma.auditLog.findFirst({
+        where: { orgId: org.id, action: 'ORG_ACTIVATED' },
+      });
+      expect(activateAudit?.reason).toBe('Payment received');
+
       // Login works again
       await request(app.getHttpServer())
         .post('/auth/login')
@@ -348,6 +359,11 @@ describe('Platform (Root) & Org (Owner) Modules E2E', () => {
       const updatedOwner = await prisma.user.findUnique({ where: { id: owner.id } });
       expect(updatedOwner?.mustChangePassword).toBe(true);
 
+      const resetAudit = await prisma.auditLog.findFirst({
+        where: { orgId: org.id, action: 'OWNER_PASSWORD_RESET' },
+      });
+      expect(resetAudit?.reason).toBe('Owner locked out');
+
       // Verify owner can log in with new temp password
       const loginRes = await request(app.getHttpServer())
         .post('/auth/login')
@@ -355,6 +371,297 @@ describe('Platform (Root) & Org (Owner) Modules E2E', () => {
         .expect(200);
 
       expect(loginRes.body.mustChangePassword).toBe(true);
+    });
+
+    it('7. GET /platform/organizations/:id & search filter', async () => {
+      const { token: rootToken } = await createRootAndGetToken();
+      const { org } = await createOrgWithOwner('Searchable Corp', 'findme@searchable.com');
+      await createOrgWithOwner('Other Corp', 'other@other.com');
+
+      const detailRes = await request(app.getHttpServer())
+        .get(`/platform/organizations/${org.id}`)
+        .set('Authorization', `Bearer ${rootToken}`)
+        .expect(200);
+
+      expect(detailRes.body.id).toBe(org.id);
+      expect(detailRes.body.name).toBe('Searchable Corp');
+      expect(detailRes.body.owner.email).toBe('findme@searchable.com');
+      expect(detailRes.body.activeUsersCount).toBe(1);
+
+      const searchByName = await request(app.getHttpServer())
+        .get('/platform/organizations?search=Searchable')
+        .set('Authorization', `Bearer ${rootToken}`)
+        .expect(200);
+      expect(searchByName.body.total).toBe(1);
+      expect(searchByName.body.items[0].id).toBe(org.id);
+
+      const searchByEmail = await request(app.getHttpServer())
+        .get('/platform/organizations?search=findme@searchable.com')
+        .set('Authorization', `Bearer ${rootToken}`)
+        .expect(200);
+      expect(searchByEmail.body.total).toBe(1);
+      expect(searchByEmail.body.items[0].id).toBe(org.id);
+    });
+
+    it('8. Reason validation returns 400 when missing or too short on platform actions', async () => {
+      const { token: rootToken } = await createRootAndGetToken();
+      const { org, owner } = await createOrgWithOwner();
+
+      await request(app.getHttpServer())
+        .patch(`/platform/organizations/${org.id}/suspend`)
+        .set('Authorization', `Bearer ${rootToken}`)
+        .send({})
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .patch(`/platform/organizations/${org.id}/activate`)
+        .set('Authorization', `Bearer ${rootToken}`)
+        .send({ reason: 'ok' })
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .post(`/platform/organizations/${org.id}/replace-owner`)
+        .set('Authorization', `Bearer ${rootToken}`)
+        .send({ newOwnerUserId: owner.id })
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .post(`/platform/organizations/${org.id}/reset-owner-password`)
+        .set('Authorization', `Bearer ${rootToken}`)
+        .send({ tempPassword: 'NewTempPassword123!', reason: 'abc' })
+        .expect(400);
+    });
+
+    it('9. replace-owner rejects same owner and auto-approves new owner pending leave requests', async () => {
+      const { token: rootToken } = await createRootAndGetToken();
+      const { org, owner } = await createOrgWithOwner();
+
+      // Same owner -> 400
+      const sameOwnerRes = await request(app.getHttpServer())
+        .post(`/platform/organizations/${org.id}/replace-owner`)
+        .set('Authorization', `Bearer ${rootToken}`)
+        .send({
+          newOwnerUserId: owner.id,
+          reason: 'Attempting same owner',
+        })
+        .expect(400);
+      expect(sameOwnerRes.body.code).toBe('SAME_OWNER');
+
+      // Create HR admin (to receive notification) and a staff candidate with pending leave
+      const hash = await passwordService.hash('Pass123!');
+      const hrAdmin = await prisma.user.create({
+        data: {
+          orgId: org.id,
+          email: 'hr@acme.com',
+          name: 'HR Admin',
+          passwordHash: hash,
+          role: Role.hr_admin,
+          active: true,
+        },
+      });
+
+      const candidate = await prisma.user.create({
+        data: {
+          orgId: org.id,
+          email: 'promoted@acme.com',
+          name: 'Promoted Owner',
+          passwordHash: hash,
+          role: Role.staff,
+          active: true,
+        },
+      });
+
+      const leaveType = await prisma.leaveType.create({
+        data: {
+          orgId: org.id,
+          name: 'Annual Leave',
+          paid: true,
+          daysPerYear: 15,
+          deductsBalance: true,
+          isWfh: false,
+          halfDayAllowed: true,
+          active: true,
+        },
+      });
+
+      await prisma.leaveBalance.create({
+        data: {
+          orgId: org.id,
+          userId: candidate.id,
+          leaveTypeId: leaveType.id,
+          year: 2026,
+          allocated: 15,
+          used: 0,
+          pending: 2,
+        },
+      });
+
+      const pendingReq = await prisma.leaveRequest.create({
+        data: {
+          orgId: org.id,
+          userId: candidate.id,
+          createdBy: candidate.id,
+          reason: 'Family vacation',
+          status: 'pending',
+          spanDays: 2,
+          countedDays: 2,
+        },
+      });
+
+      const pendingSeg = await prisma.leaveSegment.create({
+        data: {
+          orgId: org.id,
+          requestId: pendingReq.id,
+          userId: candidate.id,
+          leaveTypeId: leaveType.id,
+          startDate: new Date('2026-06-10T00:00:00.000Z'),
+          endDate: new Date('2026-06-11T00:00:00.000Z'),
+          portion: 'full',
+          countedDays: 2,
+          status: 'pending',
+        },
+      });
+
+      await prisma.leaveSegmentDay.createMany({
+        data: [
+          {
+            orgId: org.id,
+            requestId: pendingReq.id,
+            segmentId: pendingSeg.id,
+            userId: candidate.id,
+            leaveTypeId: leaveType.id,
+            date: new Date('2026-06-10T00:00:00.000Z'),
+            countedWeight: 1,
+            occupancy: 1,
+            skipReason: 'none',
+          },
+          {
+            orgId: org.id,
+            requestId: pendingReq.id,
+            segmentId: pendingSeg.id,
+            userId: candidate.id,
+            leaveTypeId: leaveType.id,
+            date: new Date('2026-06-11T00:00:00.000Z'),
+            countedWeight: 1,
+            occupancy: 1,
+            skipReason: 'none',
+          },
+        ],
+      });
+
+      // Replace owner -> should auto-approve candidate's pending request
+      await request(app.getHttpServer())
+        .post(`/platform/organizations/${org.id}/replace-owner`)
+        .set('Authorization', `Bearer ${rootToken}`)
+        .send({
+          newOwnerUserId: candidate.id,
+          reason: 'Leadership promotion',
+        })
+        .expect(200);
+
+      const updatedReq = await prisma.leaveRequest.findUnique({
+        where: { id: pendingReq.id },
+        include: { segments: true, segmentDays: true },
+      });
+      expect(updatedReq?.status).toBe('approved');
+      expect(updatedReq?.segments[0].status).toBe('approved');
+      expect(updatedReq?.segmentDays.every((d) => Number(d.occupancy) === 1)).toBe(true);
+
+      const updatedBal = await prisma.leaveBalance.findUnique({
+        where: {
+          userId_leaveTypeId_year: {
+            userId: candidate.id,
+            leaveTypeId: leaveType.id,
+            year: 2026,
+          },
+        },
+      });
+      expect(Number(updatedBal?.pending)).toBe(0);
+      expect(Number(updatedBal?.used)).toBe(2);
+
+      const autoApproveAudit = await prisma.auditLog.findFirst({
+        where: { orgId: org.id, action: 'LEAVE_AUTO_APPROVED', targetUserId: candidate.id },
+      });
+      expect(autoApproveAudit).toBeDefined();
+
+      const hrNotification = await prisma.notification.findFirst({
+        where: { orgId: org.id, userId: hrAdmin.id, requestId: pendingReq.id },
+      });
+      expect(hrNotification).toBeDefined();
+    });
+
+    it('10. GET /platform/organizations/:id/members, /platform/stats, /platform/audit-logs & privacy/RBAC', async () => {
+      const { rootUser, token: rootToken } = await createRootAndGetToken();
+      const { org: org1, owner: owner1, token: ownerToken } = await createOrgWithOwner('Org One', 'o1@one.com');
+      const { org: org2 } = await createOrgWithOwner('Org Two', 'o2@two.com');
+
+      // Suspend org2
+      await request(app.getHttpServer())
+        .patch(`/platform/organizations/${org2.id}/suspend`)
+        .set('Authorization', `Bearer ${rootToken}`)
+        .send({ reason: 'Compliance hold' })
+        .expect(200);
+
+      // Insert a tenant leave audit entry in org1 -> must NEVER appear in /platform/audit-logs
+      await prisma.auditLog.create({
+        data: {
+          orgId: org1.id,
+          actorId: owner1.id,
+          targetUserId: owner1.id,
+          action: 'LEAVE_APPROVED',
+          reason: 'Tenant private leave reason',
+        },
+      });
+
+      // Insert a platform audit entry so we can verify filtering
+      await prisma.auditLog.create({
+        data: {
+          orgId: org1.id,
+          actorId: rootUser.id,
+          targetUserId: owner1.id,
+          action: 'ORG_CREATED',
+          reason: 'Organization created by platform root',
+        },
+      });
+
+      // /members returns only id, name, email, role
+      const membersRes = await request(app.getHttpServer())
+        .get(`/platform/organizations/${org1.id}/members`)
+        .set('Authorization', `Bearer ${rootToken}`)
+        .expect(200);
+      expect(membersRes.body.items.length).toBe(1);
+      expect(Object.keys(membersRes.body.items[0]).sort()).toEqual(['email', 'id', 'name', 'role']);
+
+      // /stats
+      const statsRes = await request(app.getHttpServer())
+        .get('/platform/stats')
+        .set('Authorization', `Bearer ${rootToken}`)
+        .expect(200);
+      expect(statsRes.body.totalOrganizations).toBe(2);
+      expect(statsRes.body.activeOrganizations).toBe(1);
+      expect(statsRes.body.suspendedOrganizations).toBe(1);
+      expect(statsRes.body.totalActiveUsers).toBe(2); // excludes root
+      expect(statsRes.body.recentOrganizations.length).toBe(2);
+
+      // /audit-logs returns ONLY platform actions
+      const auditRes = await request(app.getHttpServer())
+        .get('/platform/audit-logs')
+        .set('Authorization', `Bearer ${rootToken}`)
+        .expect(200);
+      const actions = auditRes.body.items.map((i: any) => i.action);
+      expect(actions).toContain('ORG_SUSPENDED');
+      expect(actions).toContain('ORG_CREATED');
+      expect(actions).not.toContain('LEAVE_APPROVED');
+
+      // Non-root receives 403 on new /platform endpoints
+      await request(app.getHttpServer()).get('/platform/stats').set('Authorization', `Bearer ${ownerToken}`).expect(403);
+      await request(app.getHttpServer()).get('/platform/audit-logs').set('Authorization', `Bearer ${ownerToken}`).expect(403);
+      await request(app.getHttpServer()).get(`/platform/organizations/${org1.id}`).set('Authorization', `Bearer ${ownerToken}`).expect(403);
+      await request(app.getHttpServer()).get(`/platform/organizations/${org1.id}/members`).set('Authorization', `Bearer ${ownerToken}`).expect(403);
+
+      // Root receives 403 on org-scoped endpoints
+      await request(app.getHttpServer()).get('/leave-requests/mine').set('Authorization', `Bearer ${rootToken}`).expect(403);
+      await request(app.getHttpServer()).get('/me/balances').set('Authorization', `Bearer ${rootToken}`).expect(403);
     });
   });
 
