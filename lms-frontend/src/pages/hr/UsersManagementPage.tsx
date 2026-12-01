@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Modal } from '../../components/ui/modal';
+import { SearchableSelect } from '../../components/ui/searchable-select';
 import { UnexpectedShapeBanner } from '../../components/ui/UnexpectedShapeBanner';
 import { Plus, Search, UserPlus, Calendar, KeyRound, AlertCircle, CheckCircle2, UserX, UserCheck } from 'lucide-react';
 
@@ -360,18 +361,20 @@ export const UsersManagementPage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Reports To (Manager)</label>
-            <select
+            <SearchableSelect
               value={managerId}
-              onChange={(e) => setManagerId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
-            >
-              <option value="">No manager (direct report to owner/HR)</option>
-              {safeArray(managersData?.items, 'managers').map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.email})
-                </option>
-              ))}
-            </select>
+              onChange={setManagerId}
+              placeholder="No manager (direct report to owner/HR)"
+              emptyText="No managers found"
+              options={[
+                { value: '', label: 'No manager (direct report to owner/HR)' },
+                ...safeArray<User>(managersData?.items, 'managers').map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                  hint: m.email,
+                })),
+              ]}
+            />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

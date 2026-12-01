@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Modal } from '../../components/ui/modal';
 import { PasswordInput } from '../../components/ui/password-input';
+import { SearchableSelect } from '../../components/ui/searchable-select';
 import { Skeleton } from '../../components/ui/skeleton';
 import {
   AlertCircle,
@@ -543,19 +544,17 @@ export const PlatformOrganizationDetailPage: React.FC = () => {
                 No other active members are available in this organization.
               </p>
             ) : (
-              <select
-                required
+              <SearchableSelect
                 value={newOwnerUserId}
-                onChange={(e) => setNewOwnerUserId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Select an active member...</option>
-                {replacementCandidates.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.email}) — {m.role}
-                  </option>
-                ))}
-              </select>
+                onChange={setNewOwnerUserId}
+                placeholder="Select an active member..."
+                emptyText="No members found"
+                options={replacementCandidates.map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                  hint: `${m.email} — ${m.role}`,
+                }))}
+              />
             )}
           </div>
           <div>

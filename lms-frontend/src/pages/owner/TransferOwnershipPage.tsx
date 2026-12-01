@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest, getFriendlyErrorMessage } from '../../lib/api-client';
+import { safeArray } from '../../lib/safe-data';
 import { useAuth } from '../../context/AuthContext';
 import type { User } from '../../types/api';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Modal } from '../../components/ui/modal';
 import { PasswordInput } from '../../components/ui/password-input';
+import { SearchableSelect } from '../../components/ui/searchable-select';
 import { ShieldAlert, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export const TransferOwnershipPage: React.FC = () => {
@@ -97,21 +99,19 @@ export const TransferOwnershipPage: React.FC = () => {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Select Successor (New Owner)
               </label>
-              <select
-                required
+              <SearchableSelect
                 value={newOwnerUserId}
-                onChange={(e) => setNewOwnerUserId(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
-              >
-                <option value="">Select an active employee</option>
-                {usersData?.items
-                  ?.filter((u) => u.id !== user?.id)
-                  .map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name} ({u.email}) - {u.role}
-                    </option>
-                  ))}
-              </select>
+                onChange={setNewOwnerUserId}
+                placeholder="Select an active employee"
+                emptyText="No employees found"
+                options={safeArray<User>(usersData?.items, 'transferCandidates')
+                  .filter((u) => u.id !== user?.id)
+                  .map((u) => ({
+                    value: u.id,
+                    label: u.name,
+                    hint: `${u.email} - ${u.role}`,
+                  }))}
+              />
             </div>
 
             <div>

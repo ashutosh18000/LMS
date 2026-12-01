@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest, getFriendlyErrorMessage } from '../../lib/api-client';
+import { safeArray } from '../../lib/safe-data';
 import type { User, LeaveType, Portion } from '../../types/api';
 import { getTodayDateString } from '../../lib/utils';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { SearchableSelect } from '../../components/ui/searchable-select';
 import { Plus, Trash2, Send, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 interface SegmentState {
@@ -150,19 +152,17 @@ export const ApplyOnBehalfPage: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Employee <span className="text-rose-500">*</span>
                 </label>
-                <select
-                  required
+                <SearchableSelect
                   value={targetUserId}
-                  onChange={(e) => setTargetUserId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Select an employee</option>
-                  {usersData?.items?.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name} ({u.email}) - {u.role}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setTargetUserId}
+                  placeholder="Select an employee"
+                  emptyText="No employees found"
+                  options={safeArray<User>(usersData?.items, 'onBehalfUsers').map((u) => ({
+                    value: u.id,
+                    label: u.name,
+                    hint: `${u.email} - ${u.role}`,
+                  }))}
+                />
               </div>
 
               <div>
