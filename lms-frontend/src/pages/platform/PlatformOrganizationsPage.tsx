@@ -1,111 +1,140 @@
 import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, getFriendlyErrorMessage } from '../../lib/api-client';
-import { safeArray, hasUnexpectedShape } from '../../lib/safe-data';
-import type { Organization } from '../../types/api';
+import { safeArray, hasUnexpectedShape, safeString } from '../../lib/safe-data';
 import { formatCalendarDate } from '../../lib/utils';
 import { Button } from '../../components/ui/button';
-import { Card, CardContent } from '../../components/ui/card';
-import { Skeleton } from '../../components/ui/skeleton';
+import { Card } from '../../components/ui/card';
 import { Modal } from '../../components/ui/modal';
+import { Skeleton } from '../../components/ui/skeleton';
 import { UnexpectedShapeBanner } from '../../components/ui/UnexpectedShapeBanner';
-import { Plus, Shield, Ban, CheckCircle2, KeyRound, AlertCircle, Building2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  ChevronRight,
+  Plus,
+  Search,
+} from 'lucide-react';
+
+interface PlatformOrgListItem {
+  id: string;
+  name: string;
+  status: 'active' | 'suspended';
+  timezone: string;
+  createdAt: string;
+  owner: { id: string; name: string; email: string } | null;
+  activeUsersCount: number;
+}
 
 export const PlatformOrganizationsPage: React.FC = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'' | 'active' | 'suspended'>('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [suspendTarget, setSuspendTarget] = useState<Organization | null>(null);
-  const [suspendReason, setSuspendReason] = useState('');
-  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: 'error' | 'success';
+    message: string;
+  } | null>(null);
 
-  // New Org Form
+  // Create Organization Form
   const [orgName, setOrgName] = useState('');
-  const [ownerEmail, setOwnerEmail] = useState('');
   const [ownerName, setOwnerName] = useState('');
-  const [ownerPassword, setOwnerPassword] = useState('OwnerSecret123!');
-  const [timezone, setTimezone] = useState('Asia/Kolkata');
-  const [fyStartMonth, setFyStartMonth] = useState(4);
+  const [ownerEmail, setOwnerEmail] = useState('');
+  const [tempPassword, setTempPassword] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const { data: rawOrgsData, isLoading, error } = useQuery<any>({
-    queryKey: ['platform-orgs'],
-    queryFn: () => apiRequest('/platform/organizations'),
+  const queryParams = new URLSearchParams({ limit: '50' });
+  if (statusFilter) queryParams.set('status', statusFilter);
+  if (search.trim()) queryParams.set('search', search.trim());
+
+  const {
+    data: rawOrgsData,
+    isLoading,
+    error,
+  } = useQuery<any>({
+    queryKey: ['platform-orgs', statusFilter, search.trim()],
+    queryFn: () => apiRequest(`/platform/organizations?${queryParams.toString()}`),
   });
-  const unexpectedShape = !isLoading && !error && hasUnexpectedShape(rawOrgsData, undefined, 'organizations');
-  const orgs: Organization[] = safeArray(rawOrgsData, 'organizations');
 
-  // Create Org Mutation
+  const unexpectedShape =
+    !isLoading && !error && hasUnexpectedShape(rawOrgsData, undefined, 'organizations');
+  const orgs: PlatformOrgListItem[] = safeArray(rawOrgsData, 'organizations');
+
   const createMutation = useMutation({
-    mutationFn: (body: any) =>
-      apiRequest('/platform/organizations', { method: 'POST', body: JSON.stringify(body) }),
+    mutationFn: (body: {
+      orgName: string;
+      ownerName: string;
+      ownerEmail: string;
+      tempPassword: string;
+    }) =>
+      apiRequest('/platform/organizations', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     onSuccess: () => {
       setIsCreateOpen(false);
       setOrgName('');
-      setOwnerEmail('');
       setOwnerName('');
-      setFeedback({ type: 'success', message: 'Organization & Owner provisioned successfully!' });
+      setOwnerEmail('');
+      setTempPassword('');
+      setFormError(null);
+      setFeedback({
+        type: 'success',
+        message: 'Organization and owner provisioned successfully.',
+      });
       queryClient.invalidateQueries({ queryKey: ['platform-orgs'] });
+      queryClient.invalidateQueries({ queryKey: ['platform-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['platform-audit-logs'] });
     },
-    onError: (err) => setFeedback({ type: 'error', message: getFriendlyErrorMessage(err) }),
-  });
-
-  // Suspend Mutation
-  const suspendMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      apiRequest(`/platform/organizations/${id}/suspend`, {
-        method: 'PATCH',
-        body: JSON.stringify({ reason }),
-      }),
-    onSuccess: () => {
-      setSuspendTarget(null);
-      setSuspendReason('');
-      setFeedback({ type: 'success', message: 'Organization suspended. All user tokens revoked.' });
-      queryClient.invalidateQueries({ queryKey: ['platform-orgs'] });
+    onError: (err) => {
+      setFormError(getFriendlyErrorMessage(err));
     },
-    onError: (err) => setFeedback({ type: 'error', message: getFriendlyErrorMessage(err) }),
-  });
-
-  // Activate Mutation
-  const activateMutation = useMutation({
-    mutationFn: (id: string) =>
-      apiRequest(`/platform/organizations/${id}/activate`, {
-        method: 'PATCH',
-        body: JSON.stringify({ reason: 'Reactivated by platform root admin' }),
-      }),
-    onSuccess: () => {
-      setFeedback({ type: 'success', message: 'Organization reactivated.' });
-      queryClient.invalidateQueries({ queryKey: ['platform-orgs'] });
-    },
-    onError: (err) => setFeedback({ type: 'error', message: getFriendlyErrorMessage(err) }),
   });
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    createMutation.mutate({
-      name: orgName.trim(),
-      ownerEmail: ownerEmail.trim(),
-      ownerName: ownerName.trim(),
-      ownerPassword,
-      timezone,
-      financialYearStartMonth: Number(fyStartMonth),
-    });
-  };
+    setFormError(null);
 
-  const handleConfirmSuspend = () => {
-    if (!suspendReason.trim() || !suspendTarget) return;
-    suspendMutation.mutate({ id: suspendTarget.id, reason: suspendReason.trim() });
+    if (!orgName.trim() || !ownerName.trim() || !ownerEmail.trim()) {
+      setFormError('Organization name, owner name, and owner email are required.');
+      return;
+    }
+    if (tempPassword.length < 8) {
+      setFormError('Temporary password must be at least 8 characters long.');
+      return;
+    }
+
+    createMutation.mutate({
+      orgName: orgName.trim(),
+      ownerName: ownerName.trim(),
+      ownerEmail: ownerEmail.trim(),
+      tempPassword,
+    });
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Platform Tenants</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Organizations
+          </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Root Super-Administrator &bull; Multi-tenant organization provisioning & suspension
+            Manage tenant organizations, owners, and platform status
           </p>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} className="bg-purple-600 hover:bg-purple-700 shadow-sm shadow-purple-500/20">
-          <Plus className="w-4 h-4 mr-1.5" /> Provision Organization
+        <Button
+          onClick={() => {
+            setFormError(null);
+            setIsCreateOpen(true);
+          }}
+        >
+          <Plus className="w-4 h-4 mr-1.5" />
+          Create Organization
         </Button>
       </div>
 
@@ -118,101 +147,151 @@ export const PlatformOrganizationsPage: React.FC = () => {
           }`}
         >
           <div className="flex items-center gap-2">
-            {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
             <span>{feedback.message}</span>
           </div>
-          <button onClick={() => setFeedback(null)} className="text-xs font-bold px-1">&times;</button>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs font-bold px-1"
+          >
+            &times;
+          </button>
         </div>
       )}
+
+      {/* Search & Status Filter */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by organization name or owner email..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) =>
+            setStatusFilter(e.target.value as '' | 'active' | 'suspended')
+          }
+          className="sm:w-44 px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="suspended">Suspended</option>
+        </select>
+      </div>
 
       {isLoading && <Skeleton className="h-64 rounded-2xl" />}
 
       {error && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>Failed to load platform organizations.</span>
+          <span>{getFriendlyErrorMessage(error)}</span>
         </div>
       )}
 
       {unexpectedShape && <UnexpectedShapeBanner context="organizations" />}
 
-      {orgs.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {orgs.map((org) => (
-            <Card key={org.id} className="hover:shadow-sm transition-shadow">
-              <CardContent className="p-5 space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-purple-600" />
-                    <h3 className="font-bold text-slate-900 text-sm">{org.name}</h3>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase ${
-                      org.status === 'active'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-rose-50 text-rose-700 border-rose-200'
-                    }`}
-                  >
-                    {org.status}
-                  </span>
-                </div>
-
-                <div className="space-y-1 text-xs text-slate-600">
-                  <div>
-                    <span className="text-slate-400">Primary Owner:</span>{' '}
-                    <strong className="text-slate-800">{org.owner?.name || 'Assigned'}</strong>{' '}
-                    <span className="text-slate-400">({org.owner?.email})</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Timezone:</span> {org.timezone} &bull;{' '}
-                    <span className="text-slate-400">FY Start:</span> Month {org.financialYearStartMonth}
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Total Users:</span>{' '}
-                    <strong>{org._count?.users ?? '—'}</strong>
-                  </div>
-                  <div className="text-[10px] text-slate-400 pt-1">
-                    Created on {formatCalendarDate(org.createdAt)}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                  {org.status === 'active' ? (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => {
-                        setSuspendTarget(org);
-                        setSuspendReason('');
-                      }}
-                    >
-                      <Ban className="w-3.5 h-3.5 mr-1" /> Suspend Tenant
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => activateMutation.mutate(org.id)}
-                      isLoading={activateMutation.isPending}
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" /> Activate
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+      {!isLoading && !error && !unexpectedShape && orgs.length === 0 && (
+        <Card className="p-8 text-center text-slate-400">
+          <p className="font-semibold text-slate-600 text-xs">
+            No organizations found matching your filters.
+          </p>
+        </Card>
       )}
 
-      {/* Provision Modal */}
+      {orgs.length > 0 && (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold">
+                <tr>
+                  <th className="p-3">Organization</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3">Owner</th>
+                  <th className="p-3">Users</th>
+                  <th className="p-3">Created</th>
+                  <th className="p-3 text-right">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {orgs.map((org) => (
+                  <tr
+                    key={org.id}
+                    onClick={() => navigate(`/platform/organizations/${org.id}`)}
+                    className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                  >
+                    <td className="p-3 font-semibold text-slate-900 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-blue-600 shrink-0" />
+                        <span>{safeString(org.name, 'Unnamed')}</span>
+                      </div>
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase ${
+                          org.status === 'active'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                        }`}
+                      >
+                        {org.status}
+                      </span>
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      {org.owner ? (
+                        <div>
+                          <span className="font-medium text-slate-800 block">
+                            {org.owner.name}
+                          </span>
+                          <span className="text-[11px] text-slate-400 font-mono">
+                            {org.owner.email}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td className="p-3 font-semibold text-slate-700 whitespace-nowrap">
+                      {org.activeUsersCount ?? 0}
+                    </td>
+                    <td className="p-3 text-slate-500 whitespace-nowrap">
+                      {formatCalendarDate(org.createdAt)}
+                    </td>
+                    <td className="p-3 text-right">
+                      <ChevronRight className="w-4 h-4 text-slate-400 inline-block" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {/* Create Organization Modal */}
       <Modal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        title="Provision New Organization & Owner"
-        description="Creates an isolated tenant database partition and owner account"
+        title="Create Organization"
+        description="Provision a new organization and its initial Organization Owner"
       >
         <form onSubmit={handleCreate} className="space-y-4 pt-2">
+          {formError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Organization Name
@@ -227,125 +306,62 @@ export const PlatformOrganizationsPage: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Owner Full Name
-              </label>
-              <input
-                type="text"
-                required
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                placeholder="e.g. Alice Smith"
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Owner Email
-              </label>
-              <input
-                type="email"
-                required
-                value={ownerEmail}
-                onChange={(e) => setOwnerEmail(e.target.value)}
-                placeholder="e.g. alice@acme.com"
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-              />
-            </div>
-          </div>
-
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Owner Initial Password
+              Owner Name
             </label>
             <input
-              type="password"
+              type="text"
               required
-              value={ownerPassword}
-              onChange={(e) => setOwnerPassword(e.target.value)}
-              placeholder="Initial password"
+              value={ownerName}
+              onChange={(e) => setOwnerName(e.target.value)}
+              placeholder="e.g. Alice Owner"
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Timezone</label>
-              <input
-                type="text"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                FY Start Month
-              </label>
-              <select
-                value={fyStartMonth}
-                onChange={(e) => setFyStartMonth(Number(e.target.value))}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
-              >
-                <option value={1}>1 (January)</option>
-                <option value={4}>4 (April)</option>
-                <option value={7}>7 (July)</option>
-              </select>
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Owner Email
+            </label>
+            <input
+              type="email"
+              required
+              value={ownerEmail}
+              onChange={(e) => setOwnerEmail(e.target.value)}
+              placeholder="e.g. alice@acme.com"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Temporary Password (min 8 characters)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={tempPassword}
+              onChange={(e) => setTempPassword(e.target.value)}
+              placeholder="Temporary password"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+            />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" type="button" onClick={() => setIsCreateOpen(false)}>
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => setIsCreateOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" isLoading={createMutation.isPending}>
-              Provision Tenant
+              Create Organization
             </Button>
           </div>
         </form>
-      </Modal>
-
-      {/* Suspend Modal */}
-      <Modal
-        isOpen={!!suspendTarget}
-        onClose={() => setSuspendTarget(null)}
-        title="Suspend Organization"
-        description={`Suspend ${suspendTarget?.name}`}
-      >
-        <div className="space-y-4 pt-2">
-          <p className="text-xs text-slate-600">
-            Suspending this organization will revoke all active refresh tokens for all its users and block logins.
-          </p>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Suspension Justification Reason <span className="text-rose-500">*</span>
-            </label>
-            <textarea
-              required
-              rows={2}
-              value={suspendReason}
-              onChange={(e) => setSuspendReason(e.target.value)}
-              placeholder="e.g. Subscription expired, non-payment, compliance violation..."
-              className="w-full p-2.5 text-xs rounded-xl border border-slate-300"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" size="sm" onClick={() => setSuspendTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleConfirmSuspend}
-              isLoading={suspendMutation.isPending}
-            >
-              Confirm Suspension
-            </Button>
-          </div>
-        </div>
       </Modal>
     </div>
   );

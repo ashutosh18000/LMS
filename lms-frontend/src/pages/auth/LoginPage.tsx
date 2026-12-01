@@ -32,7 +32,7 @@ export const LoginPage: React.FC = () => {
       if (user.mustChangePassword) {
         navigate('/change-password');
       } else if (user.role === 'root') {
-        navigate('/platform/organizations');
+        navigate('/platform/dashboard');
       } else {
         const from = (location.state as any)?.from?.pathname || '/dashboard';
         navigate(from, { replace: true });

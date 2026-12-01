@@ -58,6 +58,44 @@ describe('safe-data helpers against real API response samples', () => {
     ];
     expect(safeArray(orgsSample, 'organizations')).toHaveLength(1);
     expect(hasUnexpectedShape(orgsSample, undefined, 'organizations')).toBe(false);
+
+    // Platform stats sample
+    const platformStatsSample = {
+      totalOrganizations: 2,
+      activeOrganizations: 1,
+      suspendedOrganizations: 1,
+      totalActiveUsers: 12,
+      recentOrganizations: [
+        { id: 'org-2', name: 'Globex', status: 'active', createdAt: '2026-12-01T00:00:00.000Z' },
+      ],
+    };
+    expect(safeArray(platformStatsSample.recentOrganizations, 'recentOrganizations')).toHaveLength(1);
+    expect(hasUnexpectedShape(platformStatsSample, 'recentOrganizations', 'platformStats')).toBe(false);
+    expect(safeString(platformStatsSample.recentOrganizations[0].name, 'Unnamed')).toBe('Globex');
+
+    // Platform audit logs sample
+    const platformAuditSample = {
+      items: [
+        {
+          id: 'audit-1',
+          action: 'ORG_CREATED',
+          orgId: 'org-2',
+          orgName: 'Globex',
+          actor: { id: 'root-1', name: 'Platform Root', email: 'root@platform.com' },
+          reason: 'Organization created by platform root',
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 20,
+    };
+    const auditItems = safeArray(platformAuditSample, 'platformAuditLogs');
+    expect(auditItems).toHaveLength(1);
+    expect(hasUnexpectedShape(platformAuditSample, 'items', 'platformAuditLogs')).toBe(false);
+    expect(safeString(auditItems[0].orgName, '-')).toBe('Globex');
+    expect(safeString(auditItems[0].reason, '-')).toBe('Organization created by platform root');
+    expect(safeString(null, '-')).toBe('-');
   });
 
   it('logs console.error in DEV and flags unexpected non-empty shapes', () => {

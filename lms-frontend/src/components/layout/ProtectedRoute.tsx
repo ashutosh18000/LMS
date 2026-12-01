@@ -52,8 +52,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   // Root platform user can ONLY access /platform/* and /auth/*
   if (user.role === 'root') {
-    if (!location.pathname.startsWith('/platform') && !location.pathname.startsWith('/auth')) {
-      return <Navigate to="/platform/organizations" replace />;
+    if (!location.pathname.startsWith('/platform') && !location.pathname.startsWith('/auth') && location.pathname !== '/change-password') {
+      return <Navigate to="/platform/dashboard" replace />;
     }
   }
 
@@ -64,7 +64,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   // Check specific allowed roles
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to={user.role === 'root' ? '/platform/organizations' : '/dashboard'} replace />;
+    return <Navigate to={user.role === 'root' ? '/platform/dashboard' : '/dashboard'} replace />;
   }
 
   // Check minimum role rank

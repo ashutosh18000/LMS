@@ -13,7 +13,9 @@ import {
   FileCheck,
   FileText,
   Home,
+  KeyRound,
   Layers,
+  LayoutDashboard,
   ListTodo,
   LogOut,
   Menu,
@@ -72,11 +74,19 @@ export const AppLayout: React.FC = () => {
             {isRoot && (
               <>
                 <div className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-purple-600 uppercase">
-                  Platform Admin
+                  Platform
                 </div>
+                <NavLink to="/platform/dashboard" className={navClass}>
+                  <LayoutDashboard className="w-4 h-4" />
+                  Dashboard
+                </NavLink>
                 <NavLink to="/platform/organizations" className={navClass}>
                   <Compass className="w-4 h-4" />
                   Organizations
+                </NavLink>
+                <NavLink to="/platform/audit" className={navClass}>
+                  <ClipboardList className="w-4 h-4" />
+                  Audit Log
                 </NavLink>
               </>
             )}
@@ -230,6 +240,14 @@ export const AppLayout: React.FC = () => {
             </span>
           </div>
 
+          <NavLink
+            to="/change-password"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+          >
+            <KeyRound className="w-4 h-4" />
+            Change Password
+          </NavLink>
+
           <button
             onClick={handleLogout}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors"
@@ -250,7 +268,7 @@ export const AppLayout: React.FC = () => {
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <NotificationBell />
+            {!isRoot && <NotificationBell />}
           </div>
         </header>
 
@@ -266,7 +284,7 @@ export const AppLayout: React.FC = () => {
             <span className="font-bold text-slate-900 text-sm">SVMS Portal</span>
           </div>
           <div className="flex items-center gap-2">
-            <NotificationBell />
+            {!isRoot && <NotificationBell />}
             <span
               className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase ${roleBadgeColor(
                 user?.role,
@@ -283,19 +301,38 @@ export const AppLayout: React.FC = () => {
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
           <div className="lg:hidden bg-white border-b border-slate-200 p-4 space-y-2 animate-in slide-in-from-top-2">
-            <NavLink to="/dashboard" onClick={() => setMobileMenuOpen(false)} className={navClass}>
-              My Dashboard
-            </NavLink>
-            <NavLink to="/apply-leave" onClick={() => setMobileMenuOpen(false)} className={navClass}>
-              Apply Leave
-            </NavLink>
-            <NavLink to="/my-requests" onClick={() => setMobileMenuOpen(false)} className={navClass}>
-              My Requests
-            </NavLink>
-            {isHrAdmin && (
-              <NavLink to="/hr/approvals" onClick={() => setMobileMenuOpen(false)} className={navClass}>
-                Approvals Inbox
-              </NavLink>
+            {isRoot ? (
+              <>
+                <NavLink to="/platform/dashboard" onClick={() => setMobileMenuOpen(false)} className={navClass}>
+                  Dashboard
+                </NavLink>
+                <NavLink to="/platform/organizations" onClick={() => setMobileMenuOpen(false)} className={navClass}>
+                  Organizations
+                </NavLink>
+                <NavLink to="/platform/audit" onClick={() => setMobileMenuOpen(false)} className={navClass}>
+                  Audit Log
+                </NavLink>
+                <NavLink to="/change-password" onClick={() => setMobileMenuOpen(false)} className={navClass}>
+                  Change Password
+                </NavLink>
+              </>
+            ) : (
+              <>
+                <NavLink to="/dashboard" onClick={() => setMobileMenuOpen(false)} className={navClass}>
+                  My Dashboard
+                </NavLink>
+                <NavLink to="/apply-leave" onClick={() => setMobileMenuOpen(false)} className={navClass}>
+                  Apply Leave
+                </NavLink>
+                <NavLink to="/my-requests" onClick={() => setMobileMenuOpen(false)} className={navClass}>
+                  My Requests
+                </NavLink>
+                {isHrAdmin && (
+                  <NavLink to="/hr/approvals" onClick={() => setMobileMenuOpen(false)} className={navClass}>
+                    Approvals Inbox
+                  </NavLink>
+                )}
+              </>
             )}
           </div>
         )}

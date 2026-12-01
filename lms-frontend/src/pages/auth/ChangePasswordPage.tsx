@@ -42,7 +42,7 @@ export const ChangePasswordPage: React.FC = () => {
       setSuccessMessage('Password updated successfully! Redirecting...');
       setTimeout(() => {
         if (user?.role === 'root') {
-          navigate('/platform/organizations');
+          navigate('/platform/dashboard');
         } else {
           navigate('/dashboard');
         }

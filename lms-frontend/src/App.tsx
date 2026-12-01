@@ -40,7 +40,10 @@ import { TransferOwnershipPage } from './pages/owner/TransferOwnershipPage';
 import { AuditLogsPage } from './pages/owner/AuditLogsPage';
 
 // Platform Root Pages
+import { PlatformDashboardPage } from './pages/platform/PlatformDashboardPage';
 import { PlatformOrganizationsPage } from './pages/platform/PlatformOrganizationsPage';
+import { PlatformOrganizationDetailPage } from './pages/platform/PlatformOrganizationDetailPage';
+import { PlatformAuditLogsPage } from './pages/platform/PlatformAuditLogsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -56,7 +59,7 @@ function HomeRedirect() {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role === 'root') return <Navigate to="/platform/organizations" replace />;
+  if (user.role === 'root') return <Navigate to="/platform/dashboard" replace />;
   if (user.role === 'org_owner') return <Navigate to="/owner/dashboard" replace />;
   if (user.role === 'hr_admin') return <Navigate to="/hr/dashboard" replace />;
   if (user.role === 'manager') return <Navigate to="/manager/dashboard" replace />;
@@ -247,10 +250,34 @@ export function App() {
 
               {/* Platform Superadmin Routes */}
               <Route
+                path="/platform/dashboard"
+                element={
+                  <ProtectedRoute allowedRoles={['root']}>
+                    <PlatformDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/platform/organizations"
                 element={
                   <ProtectedRoute allowedRoles={['root']}>
                     <PlatformOrganizationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/platform/organizations/:id"
+                element={
+                  <ProtectedRoute allowedRoles={['root']}>
+                    <PlatformOrganizationDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/platform/audit"
+                element={
+                  <ProtectedRoute allowedRoles={['root']}>
+                    <PlatformAuditLogsPage />
                   </ProtectedRoute>
                 }
               />
