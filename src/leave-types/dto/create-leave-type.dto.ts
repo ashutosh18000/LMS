@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsInt,
@@ -8,6 +8,7 @@ import {
   IsString,
   Max,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateLeaveTypeDto {
@@ -19,16 +20,22 @@ export class CreateLeaveTypeDto {
   paid!: boolean;
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) =>
+    value === null || value === undefined || value === '' ? null : Number(value),
+  )
+  @ValidateIf((_, val) => val !== null && val !== undefined)
   @IsNumber({}, { message: 'daysPerYear must be a number' })
   @Min(0, { message: 'daysPerYear must be at least 0' })
-  daysPerYear?: number;
+  daysPerYear?: number | null;
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) =>
+    value === null || value === undefined || value === '' ? null : Number(value),
+  )
+  @ValidateIf((_, val) => val !== null && val !== undefined)
   @IsNumber({}, { message: 'monthlyLimit must be a number' })
   @Min(0, { message: 'monthlyLimit must be at least 0' })
-  monthlyLimit?: number;
+  monthlyLimit?: number | null;
 
   @IsBoolean({ message: 'deductsBalance must be a boolean' })
   deductsBalance!: boolean;
