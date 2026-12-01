@@ -19,6 +19,7 @@ import { QueryOrganizationsDto } from './dto/query-organizations.dto';
 import { OrgActionReasonDto } from './dto/org-action-reason.dto';
 import { ReplaceOwnerDto } from './dto/replace-owner.dto';
 import { ResetOwnerPasswordDto } from './dto/reset-owner-password.dto';
+import { QueryPlatformAuditLogsDto } from './dto/query-platform-audit-logs.dto';
 
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
@@ -29,6 +30,22 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 @Controller('platform')
 export class PlatformController {
   constructor(private readonly platformService: PlatformService) {}
+
+  /**
+   * 0. GET /platform/stats
+   */
+  @Get('stats')
+  async getStats() {
+    return this.platformService.getStats();
+  }
+
+  /**
+   * 0b. GET /platform/audit-logs
+   */
+  @Get('audit-logs')
+  async getAuditLogs(@Query() query: QueryPlatformAuditLogsDto) {
+    return this.platformService.getPlatformAuditLogs(query);
+  }
 
   /**
    * 1. POST /platform/organizations
@@ -56,6 +73,14 @@ export class PlatformController {
   @Get('organizations/:id')
   async getOrganizationById(@Param('id') id: string) {
     return this.platformService.getOrganizationById(id);
+  }
+
+  /**
+   * 3b. GET /platform/organizations/:id/members
+   */
+  @Get('organizations/:id/members')
+  async getOrganizationMembers(@Param('id') id: string) {
+    return this.platformService.getOrganizationMembers(id);
   }
 
   /**
