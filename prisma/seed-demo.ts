@@ -740,6 +740,72 @@ async function seedDemoData() {
     console.log(`✓ Initial audit logs seeded`);
   }
 
+  // 10. Second Demo Organization: Globex (idempotent, for multi-org platform view)
+  console.log('10. Upserting Second Demo Organization: Globex...');
+  let globexOrg = await prisma.organization.findFirst({
+    where: { name: 'Globex' },
+  });
+  let globexOwner = await prisma.user.findUnique({
+    where: { email: 'owner@globex.com' },
+  });
+
+  if (!globexOrg && !globexOwner) {
+    const rootActor = await prisma.user.findFirst({
+      where: { role: Role.root },
+      select: { id: true },
+    });
+
+    const created = await prisma.$transaction(async (tx) => {
+      const createdOrg = await tx.organization.create({
+        data: {
+          name: 'Globex',
+          status: OrgStatus.active,
+          timezone: 'Asia/Kolkata',
+          financialYearStartMonth: 4,
+          workingDays: [1, 2, 3, 4, 5],
+          backdateAllowedDays: 7,
+        },
+      });
+
+      const createdOwner = await tx.user.create({
+        data: {
+          orgId: createdOrg.id,
+          email: 'owner@globex.com',
+          name: 'Hank Scorpio',
+          passwordHash,
+          role: Role.org_owner,
+          mustChangePassword: false,
+          active: true,
+        },
+      });
+
+      if (rootActor) {
+        await tx.auditLog.create({
+          data: {
+            orgId: createdOrg.id,
+            actorId: rootActor.id,
+            targetUserId: createdOwner.id,
+            action: 'ORG_CREATED',
+            reason: 'Organization created by platform root',
+            metadata: {
+              orgName: createdOrg.name,
+              ownerEmail: createdOwner.email,
+              source: 'seed-demo',
+            },
+          },
+        });
+      }
+
+      return { createdOrg, createdOwner };
+    });
+
+    globexOrg = created.createdOrg;
+    globexOwner = created.createdOwner;
+    console.log(`✓ Second demo org ready: ${globexOrg.name} (${globexOwner.email})`);
+  } else {
+    console.log(`✓ Second demo org already exists (${globexOrg?.name ?? 'Globex'})`);
+  }
+
   console.log('\n======================================================');
   console.log('🎉 DEMO DATA SEEDED SUCCESSFULLY!');
   console.log('Credentials (Password for all demo accounts: ' + DEMO_PASSWORD + '):');
