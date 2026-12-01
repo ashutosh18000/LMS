@@ -14,9 +14,9 @@ export function Modal({ isOpen, onClose, title, description, children, maxWidth 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
       <div
-        className={`relative w-full ${maxWidth} bg-white rounded-2xl shadow-xl border border-slate-200 p-6 overflow-hidden`}
+        className={`relative w-full ${maxWidth} bg-white rounded-2xl shadow-xl border border-slate-200 p-6 my-auto overflow-visible`}
         role="dialog"
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
