@@ -7,6 +7,7 @@ import { formatCalendarDate } from '../../lib/utils';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Modal } from '../../components/ui/modal';
+import { PasswordInput } from '../../components/ui/password-input';
 import { Skeleton } from '../../components/ui/skeleton';
 import {
   AlertCircle,
@@ -627,14 +628,13 @@ export const PlatformOrganizationDetailPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Temporary Password (min 8 characters)
             </label>
-            <input
-              type="password"
+            <PasswordInput
               required
               minLength={8}
               value={tempPassword}
               onChange={(e) => setTempPassword(e.target.value)}
               placeholder="Enter temporary password"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="px-3 py-2"
             />
           </div>
           <div>
