@@ -73,32 +73,43 @@ export const MyBalancesPage: React.FC = () => {
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       b.isWfh
                         ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                        : 'bg-blue-50 text-blue-700 border-blue-200'
+                        : !b.deductsBalance
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : 'bg-blue-50 text-blue-700 border-blue-200'
                     }`}
                   >
-                    {b.isWfh ? 'Work From Home' : b.deductsBalance ? 'Balance Deducted' : 'No annual balance'}
+                    {b.isWfh ? 'Work From Home' : b.deductsBalance ? 'Balance Deducted' : 'Unpaid, no limit'}
                   </span>
                 </div>
               </CardHeader>
               <CardContent className="pt-5">
-                <div className="grid grid-cols-4 gap-2 text-center pb-4 border-b border-slate-100">
-                  <div>
-                    <span className="block text-[10px] uppercase text-slate-400 font-medium">Allocated</span>
-                    <span className="text-base font-bold text-slate-900">{b.allocated ?? '—'}</span>
+                {!b.isWfh && !b.deductsBalance ? (
+                  <div className="py-2 text-xs text-slate-600">
+                    <span className="font-semibold text-slate-800 block text-sm">Unpaid, no limit</span>
+                    <span className="text-slate-400 mt-1 block">
+                      No annual quota or balance deduction applies to this leave type.
+                    </span>
                   </div>
-                  <div>
-                    <span className="block text-[10px] uppercase text-slate-400 font-medium">Used</span>
-                    <span className="text-base font-bold text-slate-900">{b.used ?? '—'}</span>
+                ) : (
+                  <div className="grid grid-cols-4 gap-2 text-center pb-4 border-b border-slate-100">
+                    <div>
+                      <span className="block text-[10px] uppercase text-slate-400 font-medium">Allocated</span>
+                      <span className="text-base font-bold text-slate-900">{b.allocated ?? '—'}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] uppercase text-slate-400 font-medium">Used</span>
+                      <span className="text-base font-bold text-slate-900">{b.used ?? '—'}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] uppercase text-slate-400 font-medium">Pending</span>
+                      <span className="text-base font-bold text-amber-600">{b.pending ?? '—'}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] uppercase text-slate-400 font-medium">Available</span>
+                      <span className="text-lg font-extrabold text-blue-600">{b.available ?? '—'}</span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="block text-[10px] uppercase text-slate-400 font-medium">Pending</span>
-                    <span className="text-base font-bold text-amber-600">{b.pending ?? '—'}</span>
-                  </div>
-                  <div>
-                    <span className="block text-[10px] uppercase text-slate-400 font-medium">Available</span>
-                    <span className="text-lg font-extrabold text-blue-600">{b.available ?? '—'}</span>
-                  </div>
-                </div>
+                )}
                 {b.monthlyLimit != null && (
                   <div className="mt-4 flex justify-between text-xs">
                     <span className="text-slate-500">Monthly usage</span>

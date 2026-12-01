@@ -324,6 +324,7 @@ export interface DashboardMeResponse {
     leaveTypeId: string;
     leaveTypeName: string;
     isWfh: boolean;
+    deductsBalance?: boolean;
     year: number;
     allocated: number;
     used: number;

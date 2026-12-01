@@ -105,10 +105,17 @@ export const StaffDashboardPage: React.FC = () => {
                       Used this month: <span className="font-semibold text-slate-700">{b.usedThisMonth ?? 0}</span> days
                     </p>
                   </div>
+                ) : b.deductsBalance === false || b.available === null || b.available === undefined ? (
+                  <div className="pt-2">
+                    <div className="text-lg font-bold text-slate-900">Unpaid, no limit</div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      No annual balance deduction applies
+                    </p>
+                  </div>
                 ) : (
                   <div className="pt-2">
                     <div className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                      {b.available ?? 0}
+                      {b.available}
                       <span className="text-xs font-normal text-slate-400 ml-1.5">days available</span>
                     </div>
                     <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 text-center text-xs text-slate-500">
