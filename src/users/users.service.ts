@@ -1,19 +1,26 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
+import { AccrualMode, EmploymentType, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordService } from '../auth/password.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
 import { BalancesService } from '../balances/balances.service';
+import { AccrualService } from '../balances/accrual.service';
+import { LeaveYearService } from '../balances/leave-year.service';
+import { getQuotaFor, roundToHalf } from '../balances/leave-policy.util';
+import { ClockService } from '../common/services/clock.service';
+import { DateUtil } from '../common/utils/date.util';
 import { LeaveRequestsService } from '../leave-requests/leave-requests.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUsersDto } from './dto/query-users.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ChangeEmploymentTypeDto } from './dto/change-employment-type.dto';
 import { ReassignReportsDto } from './dto/reassign-reports.dto';
 import { ResetUserPasswordDto } from './dto/reset-user-password.dto';
 import { PaginatedResult } from '../common/dto/pagination.dto';
@@ -27,6 +34,9 @@ const USER_SELECT_FIELDS = {
   managerId: true,
   department: true,
   joiningDate: true,
+  employmentType: true,
+  joinedOn: true,
+  probationEndDate: true,
   mustChangePassword: true,
   active: true,
   createdAt: true,
@@ -42,6 +52,9 @@ export class UsersService {
     private readonly passwordService: PasswordService,
     private readonly auditService: AuditService,
     private readonly balancesService: BalancesService,
+    private readonly accrualService: AccrualService,
+    private readonly leaveYearService: LeaveYearService,
+    private readonly clockService: ClockService,
     private readonly leaveRequestsService: LeaveRequestsService,
   ) {}
 
@@ -87,8 +100,38 @@ export class UsersService {
       }
     }
 
+    const targetEmploymentType = dto.employmentType ?? EmploymentType.permanent;
+    if (
+      dto.probationEndDate !== undefined &&
+      dto.probationEndDate !== null &&
+      targetEmploymentType !== EmploymentType.probation
+    ) {
+      throw new BadRequestException(
+        'probationEndDate can only be set when employmentType is probation',
+      );
+    }
+
+    const org = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+      select: { timezone: true },
+    });
+    const orgTodayStr = this.clockService.today(org?.timezone ?? 'Asia/Kolkata');
+
     const passwordHash = await this.passwordService.hash(dto.tempPassword);
-    const joiningDate = dto.joiningDate ? new Date(dto.joiningDate) : null;
+    const joiningDate = dto.joiningDate
+      ? new Date(dto.joiningDate)
+      : dto.joinedOn
+        ? new Date(dto.joinedOn)
+        : null;
+    const joinedOn = dto.joinedOn
+      ? new Date(dto.joinedOn)
+      : dto.joiningDate
+        ? new Date(dto.joiningDate)
+        : DateUtil.parse(orgTodayStr);
+    const probationEndDate =
+      targetEmploymentType === EmploymentType.probation && dto.probationEndDate
+        ? new Date(dto.probationEndDate)
+        : null;
 
     const result = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -101,6 +144,9 @@ export class UsersService {
           managerId: dto.role === Role.manager ? null : (dto.managerId ?? null),
           department: dto.department ?? null,
           joiningDate,
+          employmentType: targetEmploymentType,
+          joinedOn,
+          probationEndDate,
           mustChangePassword: true,
           active: true,
         },
@@ -292,14 +338,49 @@ export class UsersService {
       }
     }
 
+    if (
+      dto.probationEndDate !== undefined &&
+      dto.probationEndDate !== null &&
+      user.employmentType !== EmploymentType.probation
+    ) {
+      throw new BadRequestException(
+        'probationEndDate can only be set when employmentType is probation',
+      );
+    }
+
+    const updatedJoiningDate =
+      dto.joiningDate !== undefined
+        ? dto.joiningDate
+          ? new Date(dto.joiningDate)
+          : null
+        : dto.joinedOn !== undefined
+          ? new Date(dto.joinedOn)
+          : undefined;
+    const updatedJoinedOn =
+      dto.joinedOn !== undefined
+        ? new Date(dto.joinedOn)
+        : dto.joiningDate
+          ? new Date(dto.joiningDate)
+          : undefined;
+
     const updated = await this.prisma.$transaction(async (tx) => {
       const res = await tx.user.update({
         where: { id },
         data: {
           ...(dto.name !== undefined && { name: dto.name }),
           ...(dto.department !== undefined && { department: dto.department }),
-          ...(dto.joiningDate !== undefined && {
-            joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : null,
+          ...(updatedJoiningDate !== undefined && {
+            joiningDate: updatedJoiningDate,
+          }),
+          ...(updatedJoinedOn !== undefined && {
+            joinedOn: updatedJoinedOn,
+          }),
+          ...(dto.probationEndDate !== undefined && {
+            probationEndDate:
+              user.employmentType === EmploymentType.probation &&
+              dto.probationEndDate
+                ? new Date(dto.probationEndDate)
+                : null,
           }),
           ...(dto.role !== undefined && { role: dto.role }),
           managerId: newManagerId,
@@ -325,6 +406,331 @@ export class UsersService {
     });
 
     return updated;
+  }
+
+  /**
+   * 4b. PATCH /users/:id/employment-type
+   * Changes an employee's employmentType effective today (org timezone):
+   * - HR Admin can update staff & managers; Org Owner can update staff, managers & HR admins.
+   * - Cannot update self, root, or org_owner (always permanent).
+   * - Runs in a single transaction with per-user advisory lock:
+   *   (a) accrual catch-up under old employmentType,
+   *   (b) update employmentType,
+   *   (c) upfront pro-rata adjustments / initial balances for newly eligible types,
+   *   (d) monthly types apply new type from next accrual.
+   */
+  async changeEmploymentType(
+    actorId: string,
+    actorRole: Role,
+    orgId: string,
+    id: string,
+    dto: ChangeEmploymentTypeDto,
+  ) {
+    if (actorId === id) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'CANNOT_CHANGE_OWN_EMPLOYMENT_TYPE',
+        message: 'You cannot change your own employment type',
+      });
+    }
+
+    const userLookup = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        orgId: true,
+        role: true,
+        employmentType: true,
+        active: true,
+      },
+    });
+
+    if (!userLookup) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (userLookup.role === Role.root) {
+      throw new ForbiddenException('Cannot modify platform root user');
+    }
+
+    if (userLookup.orgId !== orgId) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (userLookup.role === Role.org_owner) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'OWNER_ALWAYS_PERMANENT',
+        message: 'Organization owner must always have permanent employment type',
+      });
+    }
+
+    if (
+      actorRole === Role.hr_admin &&
+      userLookup.role !== Role.staff &&
+      userLookup.role !== Role.manager
+    ) {
+      throw new ForbiddenException(
+        'HR Admin can only change employment type for staff and managers',
+      );
+    }
+
+    if (
+      dto.probationEndDate !== undefined &&
+      dto.probationEndDate !== null &&
+      dto.employmentType !== EmploymentType.probation
+    ) {
+      throw new BadRequestException(
+        'probationEndDate can only be set when employmentType is probation',
+      );
+    }
+
+    if (userLookup.employmentType === dto.employmentType) {
+      throw new BadRequestException('User already has this employment type');
+    }
+
+    const org = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+      select: { timezone: true, financialYearStartMonth: true },
+    });
+    if (!org) {
+      throw new NotFoundException('Organization not found');
+    }
+
+    const todayStr = this.clockService.today(org.timezone);
+    const currentYear = this.leaveYearService.leaveYearOf(
+      todayStr,
+      org.financialYearStartMonth,
+    );
+    const remainingMonths = this.leaveYearService.remainingMonthsFrom(
+      todayStr,
+      currentYear,
+      org.financialYearStartMonth,
+    );
+
+    const nextProbationEndDate =
+      dto.employmentType === EmploymentType.probation && dto.probationEndDate
+        ? new Date(dto.probationEndDate)
+        : null;
+
+    return this.prisma.$transaction(async (tx) => {
+      await this.accrualService.acquireUserAccrualLock(tx, id);
+
+      const freshUser = await tx.user.findUniqueOrThrow({
+        where: { id },
+      });
+
+      if (freshUser.employmentType === dto.employmentType) {
+        throw new BadRequestException('User already has this employment type');
+      }
+
+      const oldType = freshUser.employmentType;
+      const newType = dto.employmentType;
+
+      // (a) Catch-up accrual under old employmentType (settling ineligible months with 0)
+      await this.accrualService.runForUserInTx(tx, id, todayStr, {
+        settleIneligibleMonths: true,
+      });
+
+      // (b) Update employmentType
+      const updatedUser = await tx.user.update({
+        where: { id },
+        data: {
+          employmentType: newType,
+          probationEndDate: nextProbationEndDate,
+        },
+        select: USER_SELECT_FIELDS,
+      });
+
+      // (c) Upfront types pro-rata adjustment
+      const upfrontTypes = await tx.leaveType.findMany({
+        where: {
+          orgId,
+          active: true,
+          deductsBalance: true,
+          isWfh: false,
+          accrualMode: AccrualMode.upfront,
+        },
+        include: { policies: true },
+      });
+
+      const adjustments: Array<{
+        leaveTypeId: string;
+        leaveTypeName: string;
+        delta: string;
+      }> = [];
+
+      for (const lt of upfrontTypes) {
+        const oldQuota = getQuotaFor({ employmentType: oldType }, lt);
+        const newQuota = getQuotaFor({ employmentType: newType }, lt);
+
+        if (!oldQuota.eligible && !newQuota.eligible) {
+          continue;
+        }
+
+        // Newly ineligible: leave existing balance (used/pending/allocated) untouched
+        if (oldQuota.eligible && !newQuota.eligible) {
+          continue;
+        }
+
+        // Newly eligible: create pro-rata balance for remaining leave year
+        if (!oldQuota.eligible && newQuota.eligible && newQuota.daysPerYear !== null) {
+          const prorated =
+            this.leaveYearService.prorate(
+              newQuota.daysPerYear,
+              todayStr,
+              currentYear,
+              org.financialYearStartMonth,
+            ) ?? new Prisma.Decimal(0);
+
+          const existingBal = await tx.leaveBalance.findUnique({
+            where: {
+              userId_leaveTypeId_year: {
+                userId: id,
+                leaveTypeId: lt.id,
+                year: currentYear,
+              },
+            },
+          });
+
+          if (!existingBal) {
+            const createdBal = await tx.leaveBalance.create({
+              data: {
+                orgId,
+                userId: id,
+                leaveTypeId: lt.id,
+                year: currentYear,
+                allocated: prorated,
+                used: new Prisma.Decimal(0),
+                pending: new Prisma.Decimal(0),
+              },
+            });
+
+            if (prorated.greaterThan(0)) {
+              await tx.balanceAdjustment.create({
+                data: {
+                  orgId,
+                  balanceId: createdBal.id,
+                  delta: prorated,
+                  reason: 'Employment type change',
+                  actorId,
+                },
+              });
+              adjustments.push({
+                leaveTypeId: lt.id,
+                leaveTypeName: lt.name,
+                delta: prorated.toString(),
+              });
+            }
+          } else if (
+            existingBal.allocated.equals(0) &&
+            prorated.greaterThan(0)
+          ) {
+            await tx.leaveBalance.update({
+              where: { id: existingBal.id },
+              data: { allocated: { increment: prorated } },
+            });
+            await tx.balanceAdjustment.create({
+              data: {
+                orgId,
+                balanceId: existingBal.id,
+                delta: prorated,
+                reason: 'Employment type change',
+                actorId,
+              },
+            });
+            adjustments.push({
+              leaveTypeId: lt.id,
+              leaveTypeName: lt.name,
+              delta: prorated.toString(),
+            });
+          }
+          continue;
+        }
+
+        // Both old and new are eligible: only apply positive pro-rata delta
+        if (
+          oldQuota.eligible &&
+          newQuota.eligible &&
+          oldQuota.daysPerYear !== null &&
+          newQuota.daysPerYear !== null
+        ) {
+          const diff =
+            Number(newQuota.daysPerYear) - Number(oldQuota.daysPerYear);
+          const deltaNum =
+            diff > 0 ? roundToHalf((diff * remainingMonths) / 12) : 0;
+
+          if (deltaNum > 0) {
+            const deltaDec = new Prisma.Decimal(deltaNum);
+            const balance = await tx.leaveBalance.upsert({
+              where: {
+                userId_leaveTypeId_year: {
+                  userId: id,
+                  leaveTypeId: lt.id,
+                  year: currentYear,
+                },
+              },
+              create: {
+                orgId,
+                userId: id,
+                leaveTypeId: lt.id,
+                year: currentYear,
+                allocated: deltaDec,
+                used: new Prisma.Decimal(0),
+                pending: new Prisma.Decimal(0),
+              },
+              update: {
+                allocated: { increment: deltaDec },
+              },
+            });
+
+            await tx.balanceAdjustment.create({
+              data: {
+                orgId,
+                balanceId: balance.id,
+                delta: deltaDec,
+                reason: 'Employment type change',
+                actorId,
+              },
+            });
+
+            adjustments.push({
+              leaveTypeId: lt.id,
+              leaveTypeName: lt.name,
+              delta: deltaDec.toString(),
+            });
+          }
+        }
+      }
+
+      // (d) Audit log
+      await this.auditService.log(
+        {
+          orgId,
+          actorId,
+          targetUserId: id,
+          action: AuditAction.EMPLOYMENT_TYPE_CHANGED,
+          reason: dto.reason,
+          metadata: {
+            previousEmploymentType: oldType,
+            newEmploymentType: newType,
+            effectiveDate: todayStr,
+            probationEndDate: nextProbationEndDate
+              ? DateUtil.format(nextProbationEndDate)
+              : null,
+            adjustments,
+          },
+        },
+        tx,
+      );
+
+      return {
+        message: 'Employment type updated successfully',
+        effectiveDate: todayStr,
+        user: updatedUser,
+        adjustments,
+      };
+    });
   }
 
   /**

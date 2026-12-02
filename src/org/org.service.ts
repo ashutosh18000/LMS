@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
+import { EmploymentType, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordService } from '../auth/password.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
@@ -513,6 +513,9 @@ export class OrgService {
           active: true,
           department: true,
           joiningDate: true,
+          employmentType: true,
+          joinedOn: true,
+          probationEndDate: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -576,10 +579,14 @@ export class OrgService {
         data: { role: Role.hr_admin },
       });
 
-      // Step 2: Promote new user to org_owner
+      // Step 2: Promote new user to org_owner (owner is always permanent)
       await tx.user.update({
         where: { id: newOwnerCandidate.id },
-        data: { role: Role.org_owner },
+        data: {
+          role: Role.org_owner,
+          employmentType: EmploymentType.permanent,
+          probationEndDate: null,
+        },
       });
 
       // Step 3: Revoke refresh tokens of both users

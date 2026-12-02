@@ -22,6 +22,15 @@ export class UpdateUserDto {
   joiningDate?: string;
 
   @IsOptional()
+  @IsDateString({}, { message: 'joinedOn must be a valid ISO date string' })
+  joinedOn?: string;
+
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsDateString({}, { message: 'probationEndDate must be a valid ISO date string' })
+  probationEndDate?: string | null;
+
+  @IsOptional()
   @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsUUID('4', { message: 'managerId must be a valid UUID or null' })
   managerId?: string | null;

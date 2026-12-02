@@ -30,6 +30,11 @@ describe('Leave Counting & Breakdown Unit Tests (Pure Logic, No DB)', () => {
           backdateAllowedDays: 7,
         }),
       },
+      user: {
+        findFirst: jest.fn().mockResolvedValue({
+          employmentType: 'permanent',
+        }),
+      },
       leaveType: {
         findMany: jest.fn().mockResolvedValue([
           {

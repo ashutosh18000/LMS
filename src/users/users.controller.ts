@@ -16,6 +16,7 @@ import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUsersDto } from './dto/query-users.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ChangeEmploymentTypeDto } from './dto/change-employment-type.dto';
 import { ReassignReportsDto } from './dto/reassign-reports.dto';
 import { ResetUserPasswordDto } from './dto/reset-user-password.dto';
 import { SchedulesService } from '../schedules/schedules.service';
@@ -80,6 +81,26 @@ export class UsersController {
     @Body() dto: UpdateUserDto,
   ) {
     return this.usersService.updateUser(actorId, orgId, id, dto);
+  }
+
+  /**
+   * 4b. PATCH /users/:id/employment-type
+   */
+  @Patch(':id/employment-type')
+  async changeEmploymentType(
+    @CurrentUser('id') actorId: string,
+    @CurrentUser('role') actorRole: Role,
+    @CurrentUser('orgId') orgId: string,
+    @Param('id') id: string,
+    @Body() dto: ChangeEmploymentTypeDto,
+  ) {
+    return this.usersService.changeEmploymentType(
+      actorId,
+      actorRole,
+      orgId,
+      id,
+      dto,
+    );
   }
 
   /**

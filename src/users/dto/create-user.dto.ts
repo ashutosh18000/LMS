@@ -2,14 +2,16 @@ import { Transform } from 'class-transformer';
 import {
   IsDateString,
   IsEmail,
+  IsEnum,
   IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
-import { Role } from '@prisma/client';
+import { EmploymentType, Role } from '@prisma/client';
 
 export class CreateUserDto {
   @IsString({ message: 'Name must be a string' })
@@ -45,6 +47,21 @@ export class CreateUserDto {
   @IsOptional()
   @IsDateString({}, { message: 'joiningDate must be a valid ISO date string' })
   joiningDate?: string;
+
+  @IsOptional()
+  @IsDateString({}, { message: 'joinedOn must be a valid ISO date string' })
+  joinedOn?: string;
+
+  @IsOptional()
+  @IsEnum(EmploymentType, {
+    message: 'employmentType must be intern, probation, or permanent',
+  })
+  employmentType?: EmploymentType;
+
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsDateString({}, { message: 'probationEndDate must be a valid ISO date string' })
+  probationEndDate?: string | null;
 
   @IsOptional()
   @IsUUID('4', { message: 'scheduleTemplateId must be a valid UUID' })

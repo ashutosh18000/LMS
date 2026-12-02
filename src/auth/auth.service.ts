@@ -97,6 +97,7 @@ export class AuthService {
         name: user.name,
         role: user.role,
         orgId: user.orgId,
+        employmentType: user.employmentType,
       },
     };
   }
@@ -305,6 +306,7 @@ export class AuthService {
       email: user.email,
       role: user.role,
       orgId: user.orgId,
+      employmentType: user.employmentType,
       mustChangePassword: user.mustChangePassword,
     };
   }
