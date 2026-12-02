@@ -60,6 +60,97 @@ export class LeaveYearService {
   }
 
   /**
+   * Parses a Date or YYYY-MM-DD string into plain { year, month, day } calendar components in UTC.
+   */
+  extractDateParts(date: Date | string): {
+    year: number;
+    month: number;
+    day: number;
+  } {
+    if (typeof date === 'string') {
+      const match = date.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (match) {
+        return {
+          year: parseInt(match[1], 10),
+          month: parseInt(match[2], 10),
+          day: parseInt(match[3], 10),
+        };
+      }
+      const d = new Date(date);
+      return {
+        year: d.getUTCFullYear(),
+        month: d.getUTCMonth() + 1,
+        day: d.getUTCDate(),
+      };
+    }
+    return {
+      year: date.getUTCFullYear(),
+      month: date.getUTCMonth() + 1,
+      day: date.getUTCDate(),
+    };
+  }
+
+  /**
+   * Returns 1-based month index (1..12) within the leave year for a given calendar date.
+   * E.g., when startMonth = 4 (April): April -> 1, Dec -> 9, Jan -> 10, March -> 12.
+   */
+  monthIndexOf(date: Date | string, startMonth: number): number {
+    const { month } = this.extractDateParts(date);
+    const elapsedMonths =
+      month >= startMonth ? month - startMonth : 12 - startMonth + month;
+    return elapsedMonths + 1;
+  }
+
+  /**
+   * Returns the first 1-based month index (1..12) in `leaveYear` from which monthly accrual applies
+   * for an employee with `joinedOn`, or null if no months in `leaveYear` qualify.
+   * Rule: joining on or before day 15 includes the joining month; after day 15 starts next month.
+   */
+  accrualStartMonthIndex(
+    joinedOn: Date | string,
+    leaveYear: number,
+    startMonth: number,
+  ): number | null {
+    const { year, month, day } = this.extractDateParts(joinedOn);
+    const joinDateObj = new Date(Date.UTC(year, month - 1, day));
+    const { start, end } = this.leaveYearRange(leaveYear, startMonth);
+
+    if (joinDateObj.getTime() <= start.getTime()) {
+      return 1;
+    }
+    if (joinDateObj.getTime() > end.getTime()) {
+      return null;
+    }
+
+    const joinMonthIndex = this.monthIndexOf(joinedOn, startMonth);
+    if (day <= 15) {
+      return joinMonthIndex;
+    }
+    const nextMonthIndex = joinMonthIndex + 1;
+    return nextMonthIndex <= 12 ? nextMonthIndex : null;
+  }
+
+  /**
+   * Returns remaining accrual months (0..12) in `leaveYear` starting from `effectiveDate`.
+   * Uses the same day <= 15 rule as prorate/accrual.
+   */
+  remainingMonthsFrom(
+    effectiveDate: Date | string,
+    leaveYear: number,
+    startMonth: number,
+  ): number {
+    const startIdx = this.accrualStartMonthIndex(
+      effectiveDate,
+      leaveYear,
+      startMonth,
+    );
+    if (startIdx === null) {
+      return 0;
+    }
+    return 13 - startIdx;
+  }
+
+  /**
    * Prorates annual leave quota for employees based on their joining date:
    * - If joiningDate is empty/null/undefined -> full daysPerYear.
    * - If joiningDate <= leaveYear.start -> full daysPerYear.
