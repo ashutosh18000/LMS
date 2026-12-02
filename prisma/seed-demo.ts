@@ -1,4 +1,6 @@
 import {
+  AccrualMode,
+  EmploymentType,
   PrismaClient,
   Role,
   SaturdayMode,
@@ -12,6 +14,11 @@ import { Decimal } from '@prisma/client/runtime/library';
 import * as bcrypt from 'bcrypt';
 import * as dotenv from 'dotenv';
 import { NotificationsService } from '../src/notifications/notifications.service';
+import { AccrualService } from '../src/balances/accrual.service';
+import { LeaveYearService } from '../src/balances/leave-year.service';
+import { ClockService } from '../src/common/services/clock.service';
+import { AuditService } from '../src/audit/audit.service';
+import { getQuotaFor } from '../src/balances/leave-policy.util';
 import { deriveRequestStatus } from '../src/common/utils/request-status.util';
 
 dotenv.config();
@@ -705,6 +712,211 @@ async function seedDemoData() {
     }
   }
   console.log(`✓ Balances reconciled (allocated - used - pending)`);
+
+  // 9b. Employment-Type Demo Users, LeaveTypePolicies & Monthly Accrual (Idempotent)
+  console.log('9b. Seeding Employment-Type Demo Data & Monthly Accrual...');
+  const employmentDemoUsers = [
+    {
+      email: 'intern@acme.com',
+      name: 'Ian Intern',
+      role: Role.staff,
+      department: 'Engineering',
+      managerId: manager1.id,
+      employmentType: EmploymentType.intern,
+      joinedOn: new Date('2026-04-01T00:00:00.000Z'),
+      probationEndDate: null,
+    },
+    {
+      email: 'probation@acme.com',
+      name: 'Priya Probation',
+      role: Role.staff,
+      department: 'Engineering',
+      managerId: manager1.id,
+      employmentType: EmploymentType.probation,
+      joinedOn: new Date('2026-04-01T00:00:00.000Z'),
+      probationEndDate: new Date('2026-09-30T00:00:00.000Z'),
+    },
+  ];
+
+  const stdTemplate = templateMap.get('Standard 5-day (Mon-Fri)');
+  for (const eu of employmentDemoUsers) {
+    const u = await prisma.user.upsert({
+      where: { email: eu.email },
+      update: {
+        name: eu.name,
+        role: eu.role,
+        department: eu.department,
+        managerId: eu.managerId,
+        employmentType: eu.employmentType,
+        joinedOn: eu.joinedOn,
+        joiningDate: eu.joinedOn,
+        probationEndDate: eu.probationEndDate,
+        active: true,
+        mustChangePassword: false,
+        passwordHash,
+      },
+      create: {
+        orgId: org.id,
+        email: eu.email,
+        name: eu.name,
+        role: eu.role,
+        department: eu.department,
+        managerId: eu.managerId,
+        employmentType: eu.employmentType,
+        joinedOn: eu.joinedOn,
+        joiningDate: eu.joinedOn,
+        probationEndDate: eu.probationEndDate,
+        active: true,
+        mustChangePassword: false,
+        passwordHash,
+      },
+    });
+    userMap.set(eu.email, u);
+
+    if (stdTemplate) {
+      await prisma.employeeSchedule.upsert({
+        where: {
+          userId_effectiveFrom: {
+            userId: u.id,
+            effectiveFrom: effectiveDate,
+          },
+        },
+        update: { templateId: stdTemplate.id },
+        create: {
+          orgId: org.id,
+          userId: u.id,
+          templateId: stdTemplate.id,
+          effectiveFrom: effectiveDate,
+          createdBy: hrUser.id,
+        },
+      });
+    }
+  }
+
+  // Upsert Monthly Accrual Leave Type: Annual Leave (Accrued)
+  const existingAccruedType = await prisma.leaveType.findFirst({
+    where: { orgId: org.id, name: 'Annual Leave (Accrued)' },
+  });
+  const accruedLeaveTypeData = {
+    name: 'Annual Leave (Accrued)',
+    paid: true,
+    daysPerYear: new Decimal(12.0),
+    monthlyLimit: null,
+    deductsBalance: true,
+    isWfh: false,
+    halfDayAllowed: true,
+    carryForwardMax: new Decimal(0),
+    accrualMode: AccrualMode.monthly,
+  };
+  const accruedLeaveType = existingAccruedType
+    ? await prisma.leaveType.update({
+        where: { id: existingAccruedType.id },
+        data: accruedLeaveTypeData,
+      })
+    : await prisma.leaveType.create({
+        data: { orgId: org.id, ...accruedLeaveTypeData },
+      });
+  leaveTypeMap.set('Annual Leave (Accrued)', accruedLeaveType);
+
+  // Upsert LeaveTypePolicy rows for Casual, Sick, Earned, and Annual Leave (Accrued)
+  const policyDefinitions: Array<{
+    leaveTypeName: string;
+    employmentType: EmploymentType;
+    eligible: boolean;
+    daysPerYear: Decimal | null;
+  }> = [
+    // Casual Leave
+    { leaveTypeName: 'Casual Leave', employmentType: EmploymentType.intern, eligible: false, daysPerYear: null },
+    { leaveTypeName: 'Casual Leave', employmentType: EmploymentType.probation, eligible: true, daysPerYear: new Decimal(6.0) },
+    { leaveTypeName: 'Casual Leave', employmentType: EmploymentType.permanent, eligible: true, daysPerYear: null },
+    // Sick Leave
+    { leaveTypeName: 'Sick Leave', employmentType: EmploymentType.intern, eligible: false, daysPerYear: null },
+    { leaveTypeName: 'Sick Leave', employmentType: EmploymentType.probation, eligible: true, daysPerYear: new Decimal(4.0) },
+    { leaveTypeName: 'Sick Leave', employmentType: EmploymentType.permanent, eligible: true, daysPerYear: null },
+    // Earned Leave
+    { leaveTypeName: 'Earned Leave', employmentType: EmploymentType.intern, eligible: false, daysPerYear: null },
+    { leaveTypeName: 'Earned Leave', employmentType: EmploymentType.probation, eligible: false, daysPerYear: null },
+    { leaveTypeName: 'Earned Leave', employmentType: EmploymentType.permanent, eligible: true, daysPerYear: null },
+    // Annual Leave (Accrued)
+    { leaveTypeName: 'Annual Leave (Accrued)', employmentType: EmploymentType.intern, eligible: true, daysPerYear: null },
+    { leaveTypeName: 'Annual Leave (Accrued)', employmentType: EmploymentType.probation, eligible: true, daysPerYear: null },
+    { leaveTypeName: 'Annual Leave (Accrued)', employmentType: EmploymentType.permanent, eligible: true, daysPerYear: null },
+  ];
+
+  for (const pd of policyDefinitions) {
+    const lt = leaveTypeMap.get(pd.leaveTypeName);
+    if (!lt) continue;
+    await prisma.leaveTypePolicy.upsert({
+      where: {
+        leaveTypeId_employmentType: {
+          leaveTypeId: lt.id,
+          employmentType: pd.employmentType,
+        },
+      },
+      update: {
+        eligible: pd.eligible,
+        daysPerYear: pd.daysPerYear,
+      },
+      create: {
+        orgId: org.id,
+        leaveTypeId: lt.id,
+        employmentType: pd.employmentType,
+        eligible: pd.eligible,
+        daysPerYear: pd.daysPerYear,
+      },
+    });
+  }
+
+  // Upsert upfront balances for Ian Intern & Priya Probation based on their policies
+  const upfrontPolicyTypes = await prisma.leaveType.findMany({
+    where: {
+      orgId: org.id,
+      name: { in: ['Casual Leave', 'Sick Leave', 'Earned Leave'] },
+    },
+    include: { policies: true },
+  });
+
+  for (const eu of employmentDemoUsers) {
+    const u = userMap.get(eu.email);
+    for (const lt of upfrontPolicyTypes) {
+      const quota = getQuotaFor({ employmentType: eu.employmentType }, lt);
+      if (!quota.eligible || quota.daysPerYear === null) continue;
+
+      await prisma.leaveBalance.upsert({
+        where: {
+          userId_leaveTypeId_year: {
+            userId: u.id,
+            leaveTypeId: lt.id,
+            year: currentLeaveYear,
+          },
+        },
+        update: {
+          allocated: quota.daysPerYear,
+        },
+        create: {
+          orgId: org.id,
+          userId: u.id,
+          leaveTypeId: lt.id,
+          year: currentLeaveYear,
+          allocated: quota.daysPerYear,
+          used: new Decimal(0),
+          pending: new Decimal(0),
+        },
+      });
+    }
+  }
+
+  // Run idempotent monthly accrual catch-up for Acme org
+  const accrualSvc = new AccrualService(
+    prisma as any,
+    new LeaveYearService(),
+    new ClockService(),
+    new AuditService(prisma as any),
+  );
+  const demoAccrual = await accrualSvc.runForOrg(org.id);
+  console.log(
+    `✓ Employment-type demo users, policies & monthly accrual ready (creditsCreated: ${demoAccrual.creditsCreated}, totalCreditedDays: ${demoAccrual.totalCreditedDays})`,
+  );
 
   // 10. Initial Audit Logs (for Owner Audit Trail)
   const existingAuditCount = await prisma.auditLog.count({ where: { orgId: org.id } });
