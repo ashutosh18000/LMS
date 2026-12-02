@@ -560,3 +560,36 @@ export interface AuditLog {
     role: Role;
   } | null;
 }
+
+// Year-End Carry Forward
+export interface CarryForwardRequestPayload {
+  fromYear: number;
+}
+
+export interface CarryForwardPreviewItem {
+  userId: string;
+  name: string;
+  leaveTypeId: string;
+  typeName: string;
+  available: string;
+  carryForwardMax: string;
+  carry: string;
+  skippedReason?: string;
+}
+
+export interface CarryForwardPreviewResponse {
+  fromYear: number;
+  toYear: number;
+  yearEnded: boolean;
+  alreadyRun: boolean;
+  pendingWarningCount: number;
+  items: CarryForwardPreviewItem[];
+}
+
+export interface CarryForwardRunResponse {
+  message: string;
+  fromYear: number;
+  toYear: number;
+  totalRows: number;
+  totalDays: string | number;
+}
