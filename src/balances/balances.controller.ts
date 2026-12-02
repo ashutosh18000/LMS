@@ -11,6 +11,7 @@ import { Role } from '@prisma/client';
 import { MinRole } from '../common/decorators/min-role.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { BalancesService } from './balances.service';
+import { AccrualService } from './accrual.service';
 import { AllocateBalancesDto } from './dto/allocate-balances.dto';
 import { AdjustBalanceDto } from './dto/adjust-balance.dto';
 import { QueryBalancesDto } from './dto/query-balances.dto';
@@ -22,7 +23,10 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 @MinRole(Role.hr_admin)
 @Controller('balances')
 export class BalancesController {
-  constructor(private readonly balancesService: BalancesService) {}
+  constructor(
+    private readonly balancesService: BalancesService,
+    private readonly accrualService: AccrualService,
+  ) {}
 
   /**
    * 1. POST /balances/allocate
@@ -102,5 +106,18 @@ export class BalancesController {
     @Body() dto: CarryForwardDto,
   ) {
     return this.balancesService.runCarryForward(actorId, orgId, dto.fromYear);
+  }
+
+  /**
+   * 6. POST /balances/accrual/run
+   * Triggers idempotent monthly accrual catch-up for all active eligible employees in the org.
+   */
+  @HttpCode(HttpStatus.OK)
+  @Post('accrual/run')
+  async runMonthlyAccrual(
+    @CurrentUser('id') actorId: string,
+    @CurrentUser('orgId') orgId: string,
+  ) {
+    return this.accrualService.runForOrg(orgId, undefined, actorId);
   }
 }

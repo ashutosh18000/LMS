@@ -56,6 +56,14 @@ export const envSchema = z
     PRISMA_TRANSACTION_TIMEOUT: z
       .preprocess((val) => (val !== undefined ? Number(val) : 10000), z.number())
       .default(10000),
+
+    ACCRUAL_CRON_ENABLED: z
+      .preprocess((val) => {
+        if (val === 'true' || val === true) return true;
+        if (val === 'false' || val === false) return false;
+        return false;
+      }, z.boolean())
+      .default(false),
   })
   .superRefine((data, ctx) => {
     // 1. Secrets must be distinct

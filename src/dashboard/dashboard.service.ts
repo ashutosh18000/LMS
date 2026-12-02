@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ClockService } from '../common/services/clock.service';
 import { LeaveYearService } from '../balances/leave-year.service';
 import { AvailabilityService } from '../common/services/availability.service';
+import { getQuotaFor } from '../balances/leave-policy.util';
 import { DateUtil } from '../common/utils/date.util';
 
 @Injectable()
@@ -67,25 +68,43 @@ export class DashboardService {
       financialYearStartMonth,
     );
 
-    const balances = await this.prisma.leaveBalance.findMany({
-      where: {
-        userId: caller.id,
-        orgId: caller.orgId,
-        year: curYear,
-      },
-      include: {
-        leaveType: {
-          select: {
-            id: true,
-            name: true,
-            isWfh: true,
-            deductsBalance: true,
-            monthlyLimit: true,
+    const [callerUser, balances] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: caller.id },
+        select: { employmentType: true },
+      }),
+      this.prisma.leaveBalance.findMany({
+        where: {
+          userId: caller.id,
+          orgId: caller.orgId,
+          year: curYear,
+          leaveType: { active: true },
+        },
+        include: {
+          leaveType: {
+            select: {
+              id: true,
+              name: true,
+              isWfh: true,
+              deductsBalance: true,
+              daysPerYear: true,
+              accrualMode: true,
+              monthlyLimit: true,
+              policies: true,
+            },
           },
         },
-      },
-      orderBy: { leaveType: { name: 'asc' } },
-    });
+        orderBy: { leaveType: { name: 'asc' } },
+      }),
+    ]);
+
+    const eligibleBalances = callerUser
+      ? balances.filter(
+          (b) =>
+            getQuotaFor({ employmentType: callerUser.employmentType }, b.leaveType)
+              .eligible,
+        )
+      : balances;
 
     // Calendar month bounds for monthly limit calculation
     const [yStr, mStr] = today.split('-');
@@ -95,11 +114,14 @@ export class DashboardService {
     );
 
     const balanceItems = await Promise.all(
-      balances.map(async (b) => {
+      eligibleBalances.map(async (b) => {
         const allocated = Number(b.allocated);
         const used = Number(b.used);
         const pending = Number(b.pending);
         const available = Number((allocated - used - pending).toFixed(1));
+        const quota = callerUser
+          ? getQuotaFor({ employmentType: callerUser.employmentType }, b.leaveType)
+          : { eligible: true, daysPerYear: b.leaveType.daysPerYear };
 
         let usedThisMonth: number | undefined;
         if (b.leaveType.monthlyLimit !== null) {
@@ -132,6 +154,9 @@ export class DashboardService {
           leaveTypeName: b.leaveType.name,
           isWfh: b.leaveType.isWfh,
           deductsBalance: b.leaveType.deductsBalance,
+          accrualMode: b.leaveType.accrualMode,
+          yearlyQuota:
+            quota.daysPerYear !== null ? Number(quota.daysPerYear) : null,
           year: b.year,
           allocated,
           used,

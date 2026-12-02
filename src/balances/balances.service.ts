@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AccrualMode,
   LeaveBalance,
   Prisma,
   RequestStatus,
@@ -14,7 +15,10 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
+import { ClockService } from '../common/services/clock.service';
 import { LeaveYearService } from './leave-year.service';
+import { AccrualService } from './accrual.service';
+import { getQuotaFor } from './leave-policy.util';
 import { AllocateBalancesDto } from './dto/allocate-balances.dto';
 import { AdjustBalanceDto } from './dto/adjust-balance.dto';
 import { QueryBalancesDto } from './dto/query-balances.dto';
@@ -35,6 +39,8 @@ export class BalancesService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly leaveYearService: LeaveYearService,
+    private readonly clockService: ClockService,
+    private readonly accrualService: AccrualService,
   ) {}
 
   /**
@@ -67,16 +73,17 @@ export class BalancesService {
         name: true,
         email: true,
         role: true,
+        employmentType: true,
         joiningDate: true,
+        joinedOn: true,
       },
     });
 
-    // Eligible leave types: active, deductsBalance = true, daysPerYear != null
+    // Eligible leave types: active, deductsBalance = true
     const leaveTypeWhere: Prisma.LeaveTypeWhereInput = {
       orgId,
       active: true,
       deductsBalance: true,
-      daysPerYear: { not: null },
       ...(dto.leaveTypeIds &&
         dto.leaveTypeIds.length > 0 && {
           id: { in: dto.leaveTypeIds },
@@ -85,6 +92,7 @@ export class BalancesService {
 
     const leaveTypes = await this.prisma.leaveType.findMany({
       where: leaveTypeWhere,
+      include: { policies: true },
     });
 
     // Fetch existing balances in one query for fast lookup
@@ -109,6 +117,7 @@ export class BalancesService {
 
     let created = 0;
     let skipped = 0;
+    let hasMonthlyTypes = false;
     const items: Array<{
       userId: string;
       userName: string;
@@ -130,6 +139,16 @@ export class BalancesService {
 
     for (const user of users) {
       for (const lt of leaveTypes) {
+        const quota = getQuotaFor({ employmentType: user.employmentType }, lt);
+        if (!quota.eligible || quota.daysPerYear === null) {
+          skipped++;
+          continue;
+        }
+
+        if (lt.accrualMode === AccrualMode.monthly) {
+          hasMonthlyTypes = true;
+        }
+
         const key = `${user.id}_${lt.id}`;
         if (existingKeySet.has(key)) {
           skipped++;
@@ -137,7 +156,7 @@ export class BalancesService {
         }
 
         const prorated = this.leaveYearService.prorate(
-          lt.daysPerYear!,
+          quota.daysPerYear,
           user.joiningDate,
           dto.year,
           org.financialYearStartMonth,
@@ -149,6 +168,11 @@ export class BalancesService {
           continue;
         }
 
+        const initialAllocated =
+          lt.accrualMode === AccrualMode.monthly
+            ? new Prisma.Decimal(0)
+            : prorated;
+
         created++;
         if (dto.dryRun) {
           items.push({
@@ -157,7 +181,7 @@ export class BalancesService {
             leaveTypeId: lt.id,
             leaveTypeName: lt.name,
             year: dto.year,
-            allocated: prorated.toString(),
+            allocated: initialAllocated.toString(),
           });
         } else {
           toCreate.push({
@@ -165,7 +189,7 @@ export class BalancesService {
             userId: user.id,
             leaveTypeId: lt.id,
             year: dto.year,
-            allocated: prorated,
+            allocated: initialAllocated,
             used: new Prisma.Decimal(0),
             pending: new Prisma.Decimal(0),
           });
@@ -190,6 +214,17 @@ export class BalancesService {
           skipped,
         },
       });
+    }
+
+    if (!dto.dryRun && hasMonthlyTypes) {
+      const todayStr = this.clockService.today(org.timezone);
+      const currentLeaveYear = this.leaveYearService.leaveYearOf(
+        todayStr,
+        org.financialYearStartMonth,
+      );
+      if (dto.year === currentLeaveYear) {
+        await this.accrualService.runForOrg(orgId, todayStr);
+      }
     }
 
     return {
@@ -549,23 +584,37 @@ export class BalancesService {
    * If a leave type has a monthlyLimit set (e.g. WFH), computes usedThisMonth from LeaveSegmentDays.
    */
   async getMyBalances(userId: string, orgId: string, year?: number) {
-    const org = await this.prisma.organization.findUnique({
-      where: { id: orgId },
-      select: { financialYearStartMonth: true },
-    });
+    const [org, user] = await Promise.all([
+      this.prisma.organization.findUnique({
+        where: { id: orgId },
+        select: { financialYearStartMonth: true, timezone: true },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { employmentType: true },
+      }),
+    ]);
 
+    const todayStr = this.clockService.today(org?.timezone ?? 'Asia/Kolkata');
     const targetYear =
       year ??
       this.leaveYearService.leaveYearOf(
-        new Date(),
+        todayStr,
         org?.financialYearStartMonth ?? 4,
       );
 
-    // Active leave types in the organization
+    // Active leave types in the organization (with employment-type policies)
     const leaveTypes = await this.prisma.leaveType.findMany({
       where: { orgId, active: true },
+      include: { policies: true },
       orderBy: { name: 'asc' },
     });
+
+    const eligibleTypes = user
+      ? leaveTypes.filter(
+          (lt) => getQuotaFor({ employmentType: user.employmentType }, lt).eligible,
+        )
+      : leaveTypes;
 
     // Existing balances for this user
     const balances = await this.prisma.leaveBalance.findMany({
@@ -613,8 +662,11 @@ export class BalancesService {
       usedThisMonthMap.set(day.leaveTypeId, current.plus(day.countedWeight));
     }
 
-    const items = leaveTypes.map((lt) => {
+    const items = eligibleTypes.map((lt) => {
       const b = balanceMap.get(lt.id);
+      const quota = user
+        ? getQuotaFor({ employmentType: user.employmentType }, lt)
+        : { eligible: true, daysPerYear: lt.daysPerYear };
       let allocated: Prisma.Decimal | null = null;
       let used: Prisma.Decimal | null = null;
       let pending: Prisma.Decimal | null = null;
@@ -641,6 +693,8 @@ export class BalancesService {
         leaveTypeName: lt.name,
         isWfh: lt.isWfh,
         deductsBalance: lt.deductsBalance,
+        accrualMode: lt.accrualMode,
+        yearlyQuota: quota.daysPerYear,
         allocated,
         used,
         pending,
@@ -974,23 +1028,34 @@ export class BalancesService {
     }
 
     const org = user.organization;
-    const targetYear =
-      year ??
-      this.leaveYearService.leaveYearOf(
-        new Date(),
-        org.financialYearStartMonth,
-      );
+    const todayStr = this.clockService.today(org.timezone);
+    const currentLeaveYear = this.leaveYearService.leaveYearOf(
+      todayStr,
+      org.financialYearStartMonth,
+    );
+    const targetYear = year ?? currentLeaveYear;
 
     const eligibleTypes = await this.prisma.leaveType.findMany({
       where: {
         orgId: org.id,
         active: true,
         deductsBalance: true,
-        daysPerYear: { not: null },
       },
+      include: { policies: true },
     });
 
+    let hasMonthlyTypes = false;
+
     for (const lt of eligibleTypes) {
+      const quota = getQuotaFor({ employmentType: user.employmentType }, lt);
+      if (!quota.eligible || quota.daysPerYear === null) {
+        continue;
+      }
+
+      if (lt.accrualMode === AccrualMode.monthly) {
+        hasMonthlyTypes = true;
+      }
+
       const existing = await this.prisma.leaveBalance.findUnique({
         where: {
           userId_leaveTypeId_year: {
@@ -1003,26 +1068,35 @@ export class BalancesService {
 
       if (!existing) {
         const prorated = this.leaveYearService.prorate(
-          lt.daysPerYear!,
+          quota.daysPerYear,
           user.joiningDate,
           targetYear,
           org.financialYearStartMonth,
         );
 
         if (prorated !== null) {
+          const initialAllocated =
+            lt.accrualMode === AccrualMode.monthly
+              ? new Prisma.Decimal(0)
+              : prorated;
+
           await this.prisma.leaveBalance.create({
             data: {
               orgId: org.id,
               userId,
               leaveTypeId: lt.id,
               year: targetYear,
-              allocated: prorated,
+              allocated: initialAllocated,
               used: new Prisma.Decimal(0),
               pending: new Prisma.Decimal(0),
             },
           });
         }
       }
+    }
+
+    if (hasMonthlyTypes && targetYear === currentLeaveYear) {
+      await this.accrualService.runForUser(userId, todayStr);
     }
   }
 
