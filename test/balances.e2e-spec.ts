@@ -650,6 +650,239 @@ describe('Balances Module E2E', () => {
         .send({ fromYear: 2025 });
       expect(secondRun.status).toBe(409);
       expect(secondRun.body.message).toContain('already been executed');
+
+      // Verify toYear balance was NOT doubled on second execution
+      const afterSecondRun = await prisma.leaveBalance.findUnique({
+        where: { id: toYearBalance.id },
+      });
+      expect(Number(afterSecondRun!.allocated)).toBe(20.0);
+
+      const adjustmentsAfterSecondRun = await prisma.balanceAdjustment.findMany({
+        where: { balanceId: toYearBalance.id },
+      });
+      expect(adjustmentsAfterSecondRun).toHaveLength(1);
+    });
+
+    it('rejects invalid payloads (including extra toYear, missing or non-integer fromYear) with 400 on preview and run', async () => {
+      const { token: hrToken } = await createOrgAndHrAdmin();
+
+      const invalidPayloads = [
+        { fromYear: 2025, toYear: 2026 },
+        {},
+        { fromYear: 'abc' },
+        { fromYear: 2025.5 },
+      ];
+
+      for (const payload of invalidPayloads) {
+        const previewRes = await request(app.getHttpServer())
+          .post('/balances/carry-forward/preview')
+          .set('Authorization', `Bearer ${hrToken}`)
+          .send(payload);
+        expect(previewRes.status).toBe(400);
+
+        const runRes = await request(app.getHttpServer())
+          .post('/balances/carry-forward/run')
+          .set('Authorization', `Bearer ${hrToken}`)
+          .send(payload);
+        expect(runRes.status).toBe(400);
+      }
+
+      // Verify exact error message when toYear is sent
+      const toYearErrPreview = await request(app.getHttpServer())
+        .post('/balances/carry-forward/preview')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ fromYear: 2025, toYear: 2026 });
+      expect(JSON.stringify(toYearErrPreview.body.message)).toContain(
+        'property toYear should not exist',
+      );
+    });
+
+    it('returns 200 on valid payload, caps carry at carryForwardMax, skips carryForwardMax=0 types, and does not double on re-run', async () => {
+      const { org, hrUser, token: hrToken } = await createOrgAndHrAdmin();
+      const { user: staff } = await createStaffAndToken(org.id);
+
+      // Leave type 1: cap = 4.0
+      const earnedLeave = await prisma.leaveType.create({
+        data: {
+          orgId: org.id,
+          name: 'Earned Leave',
+          paid: true,
+          deductsBalance: true,
+          daysPerYear: new Prisma.Decimal(15),
+          carryForwardMax: new Prisma.Decimal(4),
+          halfDayAllowed: true,
+          active: true,
+        },
+      });
+
+      // Leave type 2: cap = 0 (must carry nothing)
+      const sickLeave = await prisma.leaveType.create({
+        data: {
+          orgId: org.id,
+          name: 'Sick Leave',
+          paid: true,
+          deductsBalance: true,
+          daysPerYear: new Prisma.Decimal(10),
+          carryForwardMax: new Prisma.Decimal(0),
+          halfDayAllowed: true,
+          active: true,
+        },
+      });
+
+      // 2025 balances for staff:
+      // Earned Leave: available = 11 (> cap 4 -> carry 4, lapse 7)
+      // Sick Leave: available = 8 (cap 0 -> carry 0)
+      await prisma.leaveBalance.createMany({
+        data: [
+          {
+            orgId: org.id,
+            userId: staff.id,
+            leaveTypeId: earnedLeave.id,
+            year: 2025,
+            allocated: new Prisma.Decimal(15),
+            used: new Prisma.Decimal(4),
+            pending: new Prisma.Decimal(0),
+          },
+          {
+            orgId: org.id,
+            userId: staff.id,
+            leaveTypeId: sickLeave.id,
+            year: 2025,
+            allocated: new Prisma.Decimal(10),
+            used: new Prisma.Decimal(2),
+            pending: new Prisma.Decimal(0),
+          },
+        ],
+      });
+
+      // 2026 allocations for all eligible users & types
+      await prisma.leaveBalance.createMany({
+        data: [
+          {
+            orgId: org.id,
+            userId: staff.id,
+            leaveTypeId: earnedLeave.id,
+            year: 2026,
+            allocated: new Prisma.Decimal(15),
+            used: new Prisma.Decimal(0),
+            pending: new Prisma.Decimal(0),
+          },
+          {
+            orgId: org.id,
+            userId: hrUser.id,
+            leaveTypeId: earnedLeave.id,
+            year: 2026,
+            allocated: new Prisma.Decimal(15),
+            used: new Prisma.Decimal(0),
+            pending: new Prisma.Decimal(0),
+          },
+          {
+            orgId: org.id,
+            userId: staff.id,
+            leaveTypeId: sickLeave.id,
+            year: 2026,
+            allocated: new Prisma.Decimal(10),
+            used: new Prisma.Decimal(0),
+            pending: new Prisma.Decimal(0),
+          },
+          {
+            orgId: org.id,
+            userId: hrUser.id,
+            leaveTypeId: sickLeave.id,
+            year: 2026,
+            allocated: new Prisma.Decimal(10),
+            used: new Prisma.Decimal(0),
+            pending: new Prisma.Decimal(0),
+          },
+        ],
+      });
+
+      // 1. Preview returns 200 and excludes cap-0 type
+      const previewRes = await request(app.getHttpServer())
+        .post('/balances/carry-forward/preview')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ fromYear: 2025 });
+
+      expect(previewRes.status).toBe(200);
+      expect(previewRes.body.fromYear).toBe(2025);
+      expect(previewRes.body.toYear).toBe(2026);
+      expect(previewRes.body.alreadyRun).toBe(false);
+
+      const sickItems = previewRes.body.items.filter(
+        (i: any) => i.leaveTypeId === sickLeave.id,
+      );
+      expect(sickItems).toHaveLength(0);
+
+      const staffEarnedItem = previewRes.body.items.find(
+        (i: any) => i.userId === staff.id && i.leaveTypeId === earnedLeave.id,
+      );
+      expect(staffEarnedItem).toBeDefined();
+      expect(Number(staffEarnedItem.available)).toBe(11);
+      expect(Number(staffEarnedItem.carryForwardMax)).toBe(4);
+      expect(Number(staffEarnedItem.carry)).toBe(4);
+      expect(staffEarnedItem.skippedReason).toBeUndefined();
+
+      // 2. Execute returns 200
+      const runRes = await request(app.getHttpServer())
+        .post('/balances/carry-forward/run')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ fromYear: 2025 });
+
+      expect(runRes.status).toBe(200);
+      expect(runRes.body.fromYear).toBe(2025);
+      expect(runRes.body.toYear).toBe(2026);
+      expect(runRes.body.totalRows).toBe(1);
+      expect(Number(runRes.body.totalDays)).toBe(4);
+
+      // Verify Earned Leave 2026 balance = 15 + 4 = 19 (capped, not 15 + 11)
+      const staffEarned2026 = await prisma.leaveBalance.findUnique({
+        where: {
+          userId_leaveTypeId_year: {
+            userId: staff.id,
+            leaveTypeId: earnedLeave.id,
+            year: 2026,
+          },
+        },
+      });
+      expect(Number(staffEarned2026!.allocated)).toBe(19);
+
+      // Verify Sick Leave (cap 0) 2026 balance stayed 10 (nothing carried)
+      const staffSick2026 = await prisma.leaveBalance.findUnique({
+        where: {
+          userId_leaveTypeId_year: {
+            userId: staff.id,
+            leaveTypeId: sickLeave.id,
+            year: 2026,
+          },
+        },
+      });
+      expect(Number(staffSick2026!.allocated)).toBe(10);
+
+      // 3. Re-running execute does not double balance
+      const secondRunRes = await request(app.getHttpServer())
+        .post('/balances/carry-forward/run')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ fromYear: 2025 });
+      expect(secondRunRes.status).toBe(409);
+
+      const staffEarned2026After = await prisma.leaveBalance.findUnique({
+        where: {
+          userId_leaveTypeId_year: {
+            userId: staff.id,
+            leaveTypeId: earnedLeave.id,
+            year: 2026,
+          },
+        },
+      });
+      expect(Number(staffEarned2026After!.allocated)).toBe(19);
+
+      // Preview after run reports alreadyRun = true
+      const previewAfter = await request(app.getHttpServer())
+        .post('/balances/carry-forward/preview')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ fromYear: 2025 });
+      expect(previewAfter.status).toBe(200);
+      expect(previewAfter.body.alreadyRun).toBe(true);
     });
   });
 
