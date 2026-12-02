@@ -256,6 +256,14 @@ export function getFriendlyErrorMessage(err: unknown): string {
         return 'Only approved or partially approved requests can be cancelled.';
       case 'INVALID_SEGMENT':
         return 'Invalid date segment provided.';
+      case 'LEAVE_TYPE_NOT_ELIGIBLE':
+        return 'You are not eligible for this leave type under your employment type.';
+      case 'ACCRUAL_MODE_CHANGE_BLOCKED':
+        return 'Cannot change accrual mode after balances have been allocated for the current leave year.';
+      case 'OWNER_ALWAYS_PERMANENT':
+        return 'Organization owner must always have permanent employment type.';
+      case 'CANNOT_CHANGE_OWN_EMPLOYMENT_TYPE':
+        return 'You cannot change your own employment type.';
       case 'ORGANIZATION_SUSPENDED':
         return 'Your organization has been suspended. Please contact platform support.';
       case 'NETWORK_ERROR':

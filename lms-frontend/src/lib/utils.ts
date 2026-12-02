@@ -82,3 +82,39 @@ export function formatStatusLabel(status?: string): string {
       return (status ?? '').replace('_', ' ') || '—';
   }
 }
+
+export function employmentTypeBadgeColor(employmentType?: string): string {
+  switch (employmentType) {
+    case 'intern':
+      return 'bg-purple-50 text-purple-700 border-purple-200';
+    case 'probation':
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    case 'permanent':
+    default:
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  }
+}
+
+export function formatEmploymentTypeLabel(employmentType?: string): string {
+  switch (employmentType) {
+    case 'intern':
+      return 'Intern';
+    case 'probation':
+      return 'Probation';
+    case 'permanent':
+    default:
+      return 'Permanent';
+  }
+}
+
+/**
+ * Formats a balance number rounded to 1 decimal place for display
+ * while preserving clean integer strings (e.g. 0.83 -> "0.8", 5 -> "5").
+ */
+export function formatRoundedBalance(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '—';
+  const rounded = Math.round((num + Number.EPSILON) * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}

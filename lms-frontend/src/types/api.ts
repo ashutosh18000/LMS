@@ -17,6 +17,10 @@ export type SaturdayMode = 'off' | 'half' | 'full' | 'alternate';
 
 export type SkipReason = 'none' | 'weekly_off' | 'holiday';
 
+export type EmploymentType = 'intern' | 'probation' | 'permanent';
+
+export type AccrualMode = 'upfront' | 'monthly';
+
 // Standard Backend Global Error Format
 export interface ApiErrorResponse {
   statusCode: number;
@@ -32,6 +36,7 @@ export interface AuthUser {
   name: string;
   role: Role;
   orgId: string | null;
+  employmentType?: EmploymentType;
   mustChangePassword: boolean;
   active: boolean;
   department?: string | null;
@@ -56,6 +61,10 @@ export interface User {
   email: string;
   role: Role;
   department?: string | null;
+  joiningDate?: string | null;
+  employmentType?: EmploymentType;
+  joinedOn?: string;
+  probationEndDate?: string | null;
   managerId?: string | null;
   manager?: {
     id: string;
@@ -100,6 +109,15 @@ export interface Organization {
 }
 
 // Leave Types
+export interface LeaveTypePolicy {
+  id?: string;
+  orgId?: string;
+  leaveTypeId?: string;
+  employmentType: EmploymentType;
+  eligible: boolean;
+  daysPerYear: number | string | null;
+}
+
 export interface LeaveType {
   id: string;
   orgId: string;
@@ -112,6 +130,8 @@ export interface LeaveType {
   minNoticeDays: number;
   isWfh: boolean;
   monthlyLimit?: number | null;
+  accrualMode?: AccrualMode;
+  policies?: LeaveTypePolicy[];
   active: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -181,6 +201,8 @@ export interface MyBalancesResponse {
     leaveTypeName: string;
     isWfh: boolean;
     deductsBalance: boolean;
+    accrualMode?: AccrualMode;
+    yearlyQuota?: number | string | null;
     allocated: number | string | null;
     used: number | string | null;
     pending: number | string | null;
@@ -188,6 +210,15 @@ export interface MyBalancesResponse {
     monthlyLimit: number | string | null;
     usedThisMonth: number | string | null;
   }>;
+}
+
+export interface AccrualRunResponse {
+  orgId: string;
+  leaveYear: number;
+  monthIndex: number;
+  usersProcessed: number;
+  creditsCreated: number;
+  totalCreditedDays: number;
 }
 
 // Leave Requests & Segments
@@ -325,6 +356,8 @@ export interface DashboardMeResponse {
     leaveTypeName: string;
     isWfh: boolean;
     deductsBalance?: boolean;
+    accrualMode?: AccrualMode;
+    yearlyQuota?: number | null;
     year: number;
     allocated: number;
     used: number;
