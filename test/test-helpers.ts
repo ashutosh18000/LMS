@@ -71,6 +71,8 @@ export async function cleanTestDatabase(prisma: PrismaService): Promise<void> {
       "LeaveSegmentDay",
       "LeaveSegment",
       "LeaveRequest",
+      "LeaveAccrual",
+      "LeaveTypePolicy",
       "BalanceAdjustment",
       "LeaveBalance",
       "CarryForwardRun",

@@ -64,6 +64,17 @@ enum SkipReason {
   holiday
 }
 
+enum EmploymentType {
+  intern
+  probation
+  permanent
+}
+
+enum AccrualMode {
+  upfront
+  monthly
+}
+
 // =============================================================================
 // MODELS
 // =============================================================================
@@ -93,6 +104,8 @@ model Organization {
   leaveSegmentDays       LeaveSegmentDay[]
   auditLogs              AuditLog[]
   notifications          Notification[]
+  leaveTypePolicies      LeaveTypePolicy[]
+  leaveAccruals          LeaveAccrual[]
 }
 
 // 2. User: Platform users (root user has orgId = null, others belong to an org)
@@ -105,11 +118,14 @@ model User {
   role               Role
   managerId          String?
   department         String?
-  joiningDate        DateTime? @db.Date
-  mustChangePassword Boolean   @default(true)
-  active             Boolean   @default(true)
-  createdAt          DateTime  @default(now()) @db.Timestamptz
-  updatedAt          DateTime  @updatedAt @db.Timestamptz
+  joiningDate        DateTime?      @db.Date
+  employmentType     EmploymentType @default(permanent)
+  joinedOn           DateTime       @default(now()) @db.Date
+  probationEndDate   DateTime?      @db.Date
+  mustChangePassword Boolean        @default(true)
+  active             Boolean        @default(true)
+  createdAt          DateTime       @default(now()) @db.Timestamptz
+  updatedAt          DateTime       @updatedAt @db.Timestamptz
 
   organization       Organization?          @relation(fields: [orgId], references: [id])
   manager            User?                  @relation("UserManager", fields: [managerId], references: [id])
@@ -128,6 +144,7 @@ model User {
   auditLogsTarget    AuditLog[]             @relation("TargetAuditLogs")
   decidedSegments    LeaveSegment[]         @relation("DecidedSegments")
   notifications      Notification[]
+  leaveAccruals      LeaveAccrual[]
 
   @@index([orgId])
   @@index([managerId])
@@ -201,27 +218,68 @@ model EmployeeSchedule {
 
 // 7. LeaveType: Configured leave categories (WFH is also a leave type with isWfh=true, deductsBalance=false)
 model LeaveType {
-  id              String   @id @default(uuid())
+  id              String      @id @default(uuid())
   orgId           String
   name            String
   paid            Boolean
-  daysPerYear     Decimal? @db.Decimal(5, 1) // null = unlimited annual quota
-  monthlyLimit    Decimal? @db.Decimal(5, 1) // null = no monthly limit
+  daysPerYear     Decimal?    @db.Decimal(5, 1) // null = unlimited annual quota
+  monthlyLimit    Decimal?    @db.Decimal(5, 1) // null = no monthly limit
   deductsBalance  Boolean
-  isWfh           Boolean  @default(false)
+  isWfh           Boolean     @default(false)
   halfDayAllowed  Boolean
-  minNoticeDays   Int      @default(0)
-  carryForwardMax Decimal  @default(0) @db.Decimal(5, 1)
-  active          Boolean  @default(true)
-  createdAt       DateTime @default(now()) @db.Timestamptz
-  updatedAt       DateTime @updatedAt @db.Timestamptz
+  minNoticeDays   Int         @default(0)
+  carryForwardMax Decimal     @default(0) @db.Decimal(5, 1)
+  accrualMode     AccrualMode @default(upfront)
+  active          Boolean     @default(true)
+  createdAt       DateTime    @default(now()) @db.Timestamptz
+  updatedAt       DateTime    @updatedAt @db.Timestamptz
 
   organization     Organization      @relation(fields: [orgId], references: [id])
   leaveBalances    LeaveBalance[]
   leaveSegments    LeaveSegment[]
   leaveSegmentDays LeaveSegmentDay[]
+  policies         LeaveTypePolicy[]
+  leaveAccruals    LeaveAccrual[]
 
   @@unique([orgId, name])
+}
+
+// 7b. LeaveTypePolicy: Per-employment-type eligibility and annual quota overrides
+model LeaveTypePolicy {
+  id             String         @id @default(uuid())
+  orgId          String
+  leaveTypeId    String
+  employmentType EmploymentType
+  eligible       Boolean        @default(true)
+  daysPerYear    Decimal?       @db.Decimal(5, 1)
+  createdAt      DateTime       @default(now()) @db.Timestamptz
+  updatedAt      DateTime       @updatedAt @db.Timestamptz
+
+  organization Organization @relation(fields: [orgId], references: [id])
+  leaveType    LeaveType    @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([leaveTypeId, employmentType])
+  @@index([orgId, leaveTypeId])
+}
+
+// 7c. LeaveAccrual: Monthly accrual ledger for idempotent per-month credits
+model LeaveAccrual {
+  id             String         @id @default(uuid())
+  orgId          String
+  userId         String
+  leaveTypeId    String
+  leaveYear      Int
+  monthIndex     Int
+  amount         Decimal        @db.Decimal(6, 2)
+  employmentType EmploymentType
+  createdAt      DateTime       @default(now()) @db.Timestamptz
+
+  organization Organization @relation(fields: [orgId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
+  leaveType    LeaveType    @relation(fields: [leaveTypeId], references: [id])
+
+  @@unique([userId, leaveTypeId, leaveYear, monthIndex])
+  @@index([orgId, leaveYear, monthIndex])
 }
 
 // 8. LeaveBalance: Annual leave entitlement tracking per user and type
@@ -232,7 +290,7 @@ model LeaveBalance {
   userId      String
   leaveTypeId String
   year        Int
-  allocated   Decimal  @db.Decimal(5, 1)
+  allocated   Decimal  @db.Decimal(6, 2)
   used        Decimal  @default(0) @db.Decimal(5, 1)
   pending     Decimal  @default(0) @db.Decimal(5, 1)
   createdAt   DateTime @default(now()) @db.Timestamptz
