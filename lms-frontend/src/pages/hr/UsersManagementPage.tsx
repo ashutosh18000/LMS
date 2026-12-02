@@ -2,15 +2,37 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, getFriendlyErrorMessage } from '../../lib/api-client';
 import { safeArray, hasUnexpectedShape } from '../../lib/safe-data';
-import type { User, PaginatedUsersResponse, WorkScheduleTemplate, Role } from '../../types/api';
-import { formatCalendarDate, roleBadgeColor } from '../../lib/utils';
+import type {
+  EmploymentType,
+  PaginatedUsersResponse,
+  User,
+  WorkScheduleTemplate,
+} from '../../types/api';
+import {
+  employmentTypeBadgeColor,
+  formatCalendarDate,
+  formatEmploymentTypeLabel,
+  getTodayDateString,
+  roleBadgeColor,
+} from '../../lib/utils';
 import { Button } from '../../components/ui/button';
-import { Card, CardContent } from '../../components/ui/card';
+import { Card } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Modal } from '../../components/ui/modal';
 import { SearchableSelect } from '../../components/ui/searchable-select';
 import { UnexpectedShapeBanner } from '../../components/ui/UnexpectedShapeBanner';
-import { Plus, Search, UserPlus, Calendar, KeyRound, AlertCircle, CheckCircle2, UserX, UserCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRightLeft,
+  Calendar,
+  CheckCircle2,
+  KeyRound,
+  Pencil,
+  Search,
+  UserCheck,
+  UserPlus,
+  UserX,
+} from 'lucide-react';
 
 export const UsersManagementPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -20,21 +42,42 @@ export const UsersManagementPage: React.FC = () => {
 
   // Modals state
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [empTypeTarget, setEmpTypeTarget] = useState<User | null>(null);
+  const [isConfirmTypeOpen, setIsConfirmTypeOpen] = useState(false);
   const [scheduleTarget, setScheduleTarget] = useState<User | null>(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
-  const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().split('T')[0]);
+  const [effectiveFrom, setEffectiveFrom] = useState(() => getTodayDateString());
 
   // Add User Form State
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [tempPassword, setTempPassword] = useState('');
   const [role, setRole] = useState<'staff' | 'manager'>('staff');
   const [department, setDepartment] = useState('');
   const [managerId, setManagerId] = useState('');
+  const [employmentType, setEmploymentType] = useState<EmploymentType>('permanent');
+  const [joinedOn, setJoinedOn] = useState(() => getTodayDateString());
+  const [probationEndDate, setProbationEndDate] = useState('');
+
+  // Edit User Form State
+  const [editName, setEditName] = useState('');
+  const [editRole, setEditRole] = useState<'staff' | 'manager'>('staff');
+  const [editDepartment, setEditDepartment] = useState('');
+  const [editManagerId, setEditManagerId] = useState('');
+  const [editJoinedOn, setEditJoinedOn] = useState('');
+  const [editProbationEndDate, setEditProbationEndDate] = useState('');
+
+  // Change Employment Type Form State
+  const [newEmploymentType, setNewEmploymentType] = useState<EmploymentType>('permanent');
+  const [newProbationEndDate, setNewProbationEndDate] = useState('');
+  const [typeChangeReason, setTypeChangeReason] = useState('');
 
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   // Fetch paginated users
-  const { data, isLoading, error } = useQuery<PaginatedUsersResponse>({
+  const { data, isLoading } = useQuery<PaginatedUsersResponse>({
     queryKey: ['users-list', page, searchTerm, roleFilter],
     queryFn: () =>
       apiRequest<PaginatedUsersResponse>('/users', {
@@ -54,20 +97,78 @@ export const UsersManagementPage: React.FC = () => {
     queryFn: () => apiRequest<WorkScheduleTemplate[]>('/schedule-templates'),
   });
 
+  const invalidateUserAndBalanceQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['users-list'] });
+    queryClient.invalidateQueries({ queryKey: ['users-managers'] });
+    queryClient.invalidateQueries({ queryKey: ['my-balances'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-me'] });
+  };
+
   // Create User Mutation
   const createUserMutation = useMutation({
     mutationFn: (body: any) => apiRequest('/users', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: () => {
       setIsAddUserOpen(false);
+      setModalError(null);
       setName('');
       setEmail('');
+      setTempPassword('');
       setDepartment('');
       setManagerId('');
+      setEmploymentType('permanent');
+      setJoinedOn(getTodayDateString());
+      setProbationEndDate('');
       setFeedback({ type: 'success', message: 'Employee account created successfully!' });
-      queryClient.invalidateQueries({ queryKey: ['users-list'] });
+      invalidateUserAndBalanceQueries();
     },
     onError: (err) => {
-      setFeedback({ type: 'error', message: getFriendlyErrorMessage(err) });
+      const msg = getFriendlyErrorMessage(err);
+      setModalError(msg);
+      setFeedback({ type: 'error', message: msg });
+    },
+  });
+
+  // Edit User Mutation
+  const updateUserMutation = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: any }) =>
+      apiRequest(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    onSuccess: () => {
+      setEditingUser(null);
+      setModalError(null);
+      setFeedback({ type: 'success', message: 'Employee details updated successfully!' });
+      invalidateUserAndBalanceQueries();
+    },
+    onError: (err) => {
+      const msg = getFriendlyErrorMessage(err);
+      setModalError(msg);
+      setFeedback({ type: 'error', message: msg });
+    },
+  });
+
+  // Change Employment Type Mutation
+  const changeEmploymentTypeMutation = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: any }) =>
+      apiRequest(`/users/${id}/employment-type`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      setIsConfirmTypeOpen(false);
+      setEmpTypeTarget(null);
+      setModalError(null);
+      setTypeChangeReason('');
+      setNewProbationEndDate('');
+      setFeedback({
+        type: 'success',
+        message: 'Employment type updated and balances synchronized.',
+      });
+      invalidateUserAndBalanceQueries();
+    },
+    onError: (err) => {
+      setIsConfirmTypeOpen(false);
+      const msg = getFriendlyErrorMessage(err);
+      setModalError(msg);
+      setFeedback({ type: 'error', message: msg });
     },
   });
 
@@ -110,7 +211,7 @@ export const UsersManagementPage: React.FC = () => {
     mutationFn: (id: string) =>
       apiRequest(`/users/${id}/reset-password`, {
         method: 'POST',
-        body: JSON.stringify({ newPassword: 'DefaultPassword123!' }),
+        body: JSON.stringify({ tempPassword: 'DefaultPassword123!' }),
       }),
     onSuccess: () => {
       setFeedback({
@@ -121,14 +222,116 @@ export const UsersManagementPage: React.FC = () => {
     onError: (err) => setFeedback({ type: 'error', message: getFriendlyErrorMessage(err) }),
   });
 
+  const openAddUserModal = () => {
+    setModalError(null);
+    setName('');
+    setEmail('');
+    setTempPassword('');
+    setRole('staff');
+    setDepartment('');
+    setManagerId('');
+    setEmploymentType('permanent');
+    setJoinedOn(getTodayDateString());
+    setProbationEndDate('');
+    setIsAddUserOpen(true);
+  };
+
+  const openEditModal = (emp: User) => {
+    setModalError(null);
+    setEditingUser(emp);
+    setEditName(emp.name);
+    setEditRole(emp.role === 'manager' ? 'manager' : 'staff');
+    setEditDepartment(emp.department || '');
+    setEditManagerId(emp.managerId || '');
+    const rawJoined = emp.joinedOn || emp.joiningDate || '';
+    setEditJoinedOn(rawJoined ? rawJoined.split('T')[0] : '');
+    setEditProbationEndDate(emp.probationEndDate ? emp.probationEndDate.split('T')[0] : '');
+  };
+
+  const openChangeTypeModal = (emp: User) => {
+    setModalError(null);
+    setEmpTypeTarget(emp);
+    const current = emp.employmentType ?? 'permanent';
+    const nextDefault: EmploymentType = current === 'permanent' ? 'probation' : 'permanent';
+    setNewEmploymentType(nextDefault);
+    setNewProbationEndDate('');
+    setTypeChangeReason('');
+    setIsConfirmTypeOpen(false);
+  };
+
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
+    if (tempPassword.length < 8) {
+      setModalError('Temporary password must be at least 8 characters long.');
+      return;
+    }
+    if (!joinedOn) {
+      setModalError('Joined On date is required.');
+      return;
+    }
+
     createUserMutation.mutate({
-      name,
-      email,
+      name: name.trim(),
+      email: email.trim(),
+      tempPassword,
       role,
-      department: department || undefined,
-      managerId: managerId || undefined,
+      department: department.trim() || undefined,
+      managerId: role === 'staff' && managerId ? managerId : undefined,
+      employmentType,
+      joinedOn,
+      probationEndDate:
+        employmentType === 'probation' && probationEndDate ? probationEndDate : undefined,
+    });
+  };
+
+  const handleUpdateUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setModalError(null);
+    if (!editName.trim()) {
+      setModalError('Name is required.');
+      return;
+    }
+
+    updateUserMutation.mutate({
+      id: editingUser.id,
+      body: {
+        name: editName.trim(),
+        role: editRole,
+        department: editDepartment.trim() || undefined,
+        managerId: editRole === 'manager' ? null : editManagerId || null,
+        joinedOn: editJoinedOn || undefined,
+        probationEndDate:
+          editingUser.employmentType === 'probation'
+            ? editProbationEndDate || null
+            : undefined,
+      },
+    });
+  };
+
+  const handleOpenTypeConfirm = (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalError(null);
+    if (typeChangeReason.trim().length < 5) {
+      setModalError('Reason must be at least 5 characters long.');
+      return;
+    }
+    setIsConfirmTypeOpen(true);
+  };
+
+  const handleConfirmChangeType = () => {
+    if (!empTypeTarget) return;
+    changeEmploymentTypeMutation.mutate({
+      id: empTypeTarget.id,
+      body: {
+        employmentType: newEmploymentType,
+        reason: typeChangeReason.trim(),
+        probationEndDate:
+          newEmploymentType === 'probation' && newProbationEndDate
+            ? newProbationEndDate
+            : undefined,
+      },
     });
   };
 
@@ -146,9 +349,11 @@ export const UsersManagementPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Workforce Directory</h1>
-          <p className="text-xs text-slate-500 mt-1">Manage staff, managers, schedule assignments and credentials</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Manage staff, managers, employment types, schedule assignments, and credentials
+          </p>
         </div>
-        <Button onClick={() => setIsAddUserOpen(true)}>
+        <Button onClick={openAddUserModal}>
           <UserPlus className="w-4 h-4 mr-1.5" /> Add Employee
         </Button>
       </div>
@@ -215,6 +420,7 @@ export const UsersManagementPage: React.FC = () => {
                 <tr>
                   <th className="p-3.5">Employee</th>
                   <th className="p-3.5">Role</th>
+                  <th className="p-3.5">Employment Type</th>
                   <th className="p-3.5">Department</th>
                   <th className="p-3.5">Manager</th>
                   <th className="p-3.5">Status</th>
@@ -224,18 +430,18 @@ export const UsersManagementPage: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {hasUnexpectedShape(data, 'items', 'users') ? (
                   <tr>
-                    <td colSpan={6} className="p-4">
+                    <td colSpan={7} className="p-4">
                       <UnexpectedShapeBanner context="employees" />
                     </td>
                   </tr>
                 ) : safeArray(data?.items, 'users').length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-8 text-slate-400">
+                    <td colSpan={7} className="text-center py-8 text-slate-400">
                       No employees match your search criteria.
                     </td>
                   </tr>
                 ) : (
-                  safeArray(data?.items, 'users').map((emp) => (
+                  safeArray<User>(data?.items, 'users').map((emp) => (
                     <tr key={emp.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="p-3.5 font-medium text-slate-800">
                         <div className="font-semibold text-slate-900">{emp.name}</div>
@@ -246,6 +452,20 @@ export const UsersManagementPage: React.FC = () => {
                           {emp.role}
                         </span>
                       </td>
+                      <td className="p-3.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${employmentTypeBadgeColor(
+                            emp.employmentType,
+                          )}`}
+                        >
+                          {formatEmploymentTypeLabel(emp.employmentType)}
+                        </span>
+                        {emp.employmentType === 'probation' && emp.probationEndDate && (
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            Ends: {formatCalendarDate(emp.probationEndDate)}
+                          </div>
+                        )}
+                      </td>
                       <td className="p-3.5 text-slate-600">{emp.department || '—'}</td>
                       <td className="p-3.5 text-slate-600">{emp.manager?.name || '—'}</td>
                       <td className="p-3.5">
@@ -254,6 +474,22 @@ export const UsersManagementPage: React.FC = () => {
                         </span>
                       </td>
                       <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          title="Edit Employee"
+                          onClick={() => openEditModal(emp)}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          title="Change Employment Type"
+                          onClick={() => openChangeTypeModal(emp)}
+                        >
+                          <ArrowRightLeft className="w-3.5 h-3.5 text-purple-600" />
+                        </Button>
                         <Button
                           variant="outline"
                           size="sm"
@@ -310,6 +546,13 @@ export const UsersManagementPage: React.FC = () => {
         description="Add a new staff or manager user to the organization"
       >
         <form onSubmit={handleCreateUser} className="space-y-4 pt-2">
+          {modalError && isAddUserOpen && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{modalError}</span>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
             <input
@@ -322,16 +565,31 @@ export const UsersManagementPage: React.FC = () => {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. john@acme.com"
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="e.g. john@acme.com"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Temporary Password</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={tempPassword}
+                onChange={(e) => setTempPassword(e.target.value)}
+                placeholder="Min 8 characters"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -339,7 +597,7 @@ export const UsersManagementPage: React.FC = () => {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Role</label>
               <select
                 value={role}
-                onChange={(e) => setRole(e.target.value as any)}
+                onChange={(e) => setRole(e.target.value as 'staff' | 'manager')}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
               >
                 <option value="staff">Staff</option>
@@ -359,23 +617,69 @@ export const UsersManagementPage: React.FC = () => {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Reports To (Manager)</label>
-            <SearchableSelect
-              value={managerId}
-              onChange={setManagerId}
-              placeholder="No manager (direct report to owner/HR)"
-              emptyText="No managers found"
-              options={[
-                { value: '', label: 'No manager (direct report to owner/HR)' },
-                ...safeArray<User>(managersData?.items, 'managers').map((m) => ({
-                  value: m.id,
-                  label: m.name,
-                  hint: m.email,
-                })),
-              ]}
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Employment Type</label>
+              <select
+                value={employmentType}
+                onChange={(e) => {
+                  const next = e.target.value as EmploymentType;
+                  setEmploymentType(next);
+                  if (next !== 'probation') setProbationEndDate('');
+                }}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+              >
+                <option value="permanent">Permanent</option>
+                <option value="probation">Probation</option>
+                <option value="intern">Intern</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Joined On</label>
+              <input
+                type="date"
+                required
+                value={joinedOn}
+                onChange={(e) => setJoinedOn(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+              />
+            </div>
           </div>
+
+          {employmentType === 'probation' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Probation End Date (Optional, HR Reference)
+              </label>
+              <input
+                type="date"
+                value={probationEndDate}
+                onChange={(e) => setProbationEndDate(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+              />
+            </div>
+          )}
+
+          {role === 'staff' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Reports To (Manager)</label>
+              <SearchableSelect
+                value={managerId}
+                onChange={setManagerId}
+                placeholder="No manager (direct report to owner/HR)"
+                emptyText="No managers found"
+                options={[
+                  { value: '', label: 'No manager (direct report to owner/HR)' },
+                  ...safeArray<User>(managersData?.items, 'managers').map((m) => ({
+                    value: m.id,
+                    label: m.name,
+                    hint: m.email,
+                  })),
+                ]}
+              />
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" type="button" onClick={() => setIsAddUserOpen(false)}>
@@ -386,6 +690,261 @@ export const UsersManagementPage: React.FC = () => {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Edit Employee Modal */}
+      <Modal
+        isOpen={!!editingUser}
+        onClose={() => setEditingUser(null)}
+        title={`Edit Employee — ${editingUser?.name ?? ''}`}
+        description="Update profile details, manager assignment, and joining/probation dates"
+      >
+        <form onSubmit={handleUpdateUser} className="space-y-4 pt-2">
+          {modalError && editingUser && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{modalError}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+            <input
+              type="text"
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Role</label>
+              <select
+                value={editRole}
+                onChange={(e) => setEditRole(e.target.value as 'staff' | 'manager')}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+              >
+                <option value="staff">Staff</option>
+                <option value="manager">Manager</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Department</label>
+              <input
+                type="text"
+                value={editDepartment}
+                onChange={(e) => setEditDepartment(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Joined On</label>
+              <input
+                type="date"
+                required
+                value={editJoinedOn}
+                onChange={(e) => setEditJoinedOn(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+              />
+            </div>
+
+            <div>
+              <span className="block text-xs font-semibold text-slate-700 mb-1">Employment Type</span>
+              <div className="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-700">
+                {formatEmploymentTypeLabel(editingUser?.employmentType)}
+              </div>
+            </div>
+          </div>
+
+          {editingUser?.employmentType === 'probation' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Probation End Date (Optional, HR Reference)
+              </label>
+              <input
+                type="date"
+                value={editProbationEndDate}
+                onChange={(e) => setEditProbationEndDate(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+              />
+            </div>
+          )}
+
+          {editRole === 'staff' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Reports To (Manager)</label>
+              <SearchableSelect
+                value={editManagerId}
+                onChange={setEditManagerId}
+                placeholder="No manager (direct report to owner/HR)"
+                emptyText="No managers found"
+                options={[
+                  { value: '', label: 'No manager (direct report to owner/HR)' },
+                  ...safeArray<User>(managersData?.items, 'managers')
+                    .filter((m) => m.id !== editingUser?.id)
+                    .map((m) => ({
+                      value: m.id,
+                      label: m.name,
+                      hint: m.email,
+                    })),
+                ]}
+              />
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" type="button" onClick={() => setEditingUser(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" isLoading={updateUserMutation.isPending}>
+              Save Changes
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Change Employment Type Modal */}
+      <Modal
+        isOpen={!!empTypeTarget}
+        onClose={() => {
+          if (!changeEmploymentTypeMutation.isPending) {
+            setEmpTypeTarget(null);
+            setIsConfirmTypeOpen(false);
+          }
+        }}
+        title="Change Employment Type"
+        description={
+          empTypeTarget
+            ? `Update employment status for ${empTypeTarget.name} (effective today)`
+            : undefined
+        }
+      >
+        {!isConfirmTypeOpen ? (
+          <form onSubmit={handleOpenTypeConfirm} className="space-y-4 pt-2">
+            {modalError && empTypeTarget && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
+              <span className="text-slate-600">Current Employment Type</span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${employmentTypeBadgeColor(
+                  empTypeTarget?.employmentType,
+                )}`}
+              >
+                {formatEmploymentTypeLabel(empTypeTarget?.employmentType)}
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                New Employment Type
+              </label>
+              <select
+                value={newEmploymentType}
+                onChange={(e) => {
+                  const next = e.target.value as EmploymentType;
+                  setNewEmploymentType(next);
+                  if (next !== 'probation') setNewProbationEndDate('');
+                }}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+              >
+                {(['intern', 'probation', 'permanent'] as EmploymentType[])
+                  .filter((t) => t !== (empTypeTarget?.employmentType ?? 'permanent'))
+                  .map((t) => (
+                    <option key={t} value={t}>
+                      {formatEmploymentTypeLabel(t)}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            {newEmploymentType === 'probation' && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Probation End Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={newProbationEndDate}
+                  onChange={(e) => setNewProbationEndDate(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Reason for Change (Required, min 5 chars)
+              </label>
+              <textarea
+                required
+                minLength={5}
+                rows={3}
+                value={typeChangeReason}
+                onChange={(e) => setTypeChangeReason(e.target.value)}
+                placeholder="e.g. Completed probation period and confirmed as permanent employee"
+                className="w-full p-2.5 text-xs rounded-xl border border-slate-300"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" type="button" onClick={() => setEmpTypeTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit">Continue</Button>
+            </div>
+          </form>
+        ) : (
+          <div className="space-y-4 pt-2 text-xs text-slate-600">
+            <p>
+              Confirm changing{' '}
+              <strong className="text-slate-900">{empTypeTarget?.name}</strong> from{' '}
+              <strong className="text-slate-900">
+                {formatEmploymentTypeLabel(empTypeTarget?.employmentType)}
+              </strong>{' '}
+              to{' '}
+              <strong className="text-slate-900">
+                {formatEmploymentTypeLabel(newEmploymentType)}
+              </strong>{' '}
+              effective today?
+            </p>
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 space-y-1">
+              <p className="font-semibold">What happens on confirmation:</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                <li>Pending monthly accruals up to today are settled under the current type.</li>
+                <li>Positive upfront quota differences are added pro-rata with an audit entry.</li>
+                <li>Future monthly accruals and leave eligibility apply the new type.</li>
+              </ul>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                type="button"
+                disabled={changeEmploymentTypeMutation.isPending}
+                onClick={() => setIsConfirmTypeOpen(false)}
+              >
+                Back
+              </Button>
+              <Button
+                type="button"
+                isLoading={changeEmploymentTypeMutation.isPending}
+                onClick={handleConfirmChangeType}
+              >
+                Confirm &amp; Update
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Assign Schedule Modal */}
