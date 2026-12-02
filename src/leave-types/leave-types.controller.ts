@@ -43,15 +43,18 @@ export class LeaveTypesController {
    */
   @Get()
   async getLeaveTypes(
+    @CurrentUser('id') userId: string,
     @CurrentUser('orgId') orgId: string,
     @CurrentUser('role') userRole: Role,
     @Query('includeInactive') includeInactive?: string,
+    @Query('applicableToMe') applicableToMe?: string,
+    @Query('forUserId') forUserId?: string,
   ) {
-    return this.leaveTypesService.getLeaveTypes(
-      orgId,
-      userRole,
-      includeInactive === 'true',
-    );
+    return this.leaveTypesService.getLeaveTypes(orgId, userRole, userId, {
+      includeInactive: includeInactive === 'true',
+      applicableToMe: applicableToMe === 'true',
+      forUserId,
+    });
   }
 
   /**

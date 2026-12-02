@@ -84,10 +84,15 @@ describe('Leave Counting & Breakdown Unit Tests (Pure Logic, No DB)', () => {
       createCancellationNotifications: jest.fn(),
     };
 
+    const mockAccrualService: any = {
+      runForUser: jest.fn().mockResolvedValue({ creditsCreated: 0, totalCreditedDays: 0 }),
+    };
+
     service = new LeaveRequestsService(
       mockPrisma,
       mockResolver,
       mockBalancesService,
+      mockAccrualService,
       leaveYearService,
       clockService,
       mockAuditService,

@@ -1,6 +1,8 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNumber,
   IsOptional,
@@ -8,7 +10,10 @@ import {
   Max,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { AccrualMode } from '@prisma/client';
+import { LeaveTypePolicyItemDto } from './leave-type-policy-item.dto';
 
 export class UpdateLeaveTypeDto {
   @IsOptional()
@@ -61,4 +66,16 @@ export class UpdateLeaveTypeDto {
   @IsNumber({}, { message: 'carryForwardMax must be a number' })
   @Min(0, { message: 'carryForwardMax cannot be negative' })
   carryForwardMax?: number;
+
+  @IsOptional()
+  @IsEnum(AccrualMode, {
+    message: 'accrualMode must be upfront or monthly',
+  })
+  accrualMode?: AccrualMode;
+
+  @IsOptional()
+  @IsArray({ message: 'policies must be an array' })
+  @ValidateNested({ each: true })
+  @Type(() => LeaveTypePolicyItemDto)
+  policies?: LeaveTypePolicyItemDto[];
 }

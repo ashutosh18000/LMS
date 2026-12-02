@@ -19,6 +19,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { ScheduleResolverService } from '../schedules/schedule-resolver.service';
 import { BalancesService } from '../balances/balances.service';
+import { AccrualService } from '../balances/accrual.service';
+import { getQuotaFor } from '../balances/leave-policy.util';
 import { LeaveYearService } from '../balances/leave-year.service';
 import { ClockService } from '../common/services/clock.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -90,6 +92,7 @@ export class LeaveRequestsService {
     private readonly prisma: PrismaService,
     private readonly scheduleResolverService: ScheduleResolverService,
     private readonly balancesService: BalancesService,
+    private readonly accrualService: AccrualService,
     private readonly leaveYearService: LeaveYearService,
     private readonly clockService: ClockService,
     private readonly auditService: AuditService,
@@ -107,7 +110,7 @@ export class LeaveRequestsService {
     options?: ProcessValidationOptions,
   ): Promise<PreparedRequest> {
     const typeIds = [...new Set(dto.segments.map((s) => s.leaveTypeId))];
-    const [org, leaveTypes] = await Promise.all([
+    const [org, targetUser, leaveTypes] = await Promise.all([
       this.prisma.organization.findUnique({
         where: { id: orgId },
         select: {
@@ -117,8 +120,13 @@ export class LeaveRequestsService {
           financialYearStartMonth: true,
         },
       }),
+      this.prisma.user.findFirst({
+        where: { id: userId, orgId },
+        select: { employmentType: true },
+      }),
       this.prisma.leaveType.findMany({
         where: { id: { in: typeIds }, orgId },
+        include: { policies: true },
       }),
     ]);
 
@@ -138,7 +146,24 @@ export class LeaveRequestsService {
       );
     }
 
-    const typeMap = new Map<string, LeaveType>(leaveTypes.map((t: LeaveType) => [t.id, t]));
+    const typeMap = new Map(leaveTypes.map((t) => [t.id, t]));
+
+    if (targetUser) {
+      for (const seg of dto.segments) {
+        const lt = typeMap.get(seg.leaveTypeId)!;
+        const quota = getQuotaFor(
+          { employmentType: targetUser.employmentType },
+          lt,
+        );
+        if (!quota.eligible) {
+          throw new LeaveRequestException(
+            HttpStatus.FORBIDDEN,
+            'LEAVE_TYPE_NOT_ELIGIBLE',
+            `${lt.name} is not eligible for ${targetUser.employmentType} employees`,
+          );
+        }
+      }
+    }
 
     // 3. Validate segment shapes and sort by startDate
     for (const seg of dto.segments) {
@@ -856,6 +881,9 @@ export class LeaveRequestsService {
     }
 
     const isOwnerAutoApprove = role === Role.org_owner;
+    // Run accrual catch-up outside the leave request transaction to keep lock duration short
+    await this.accrualService.runForUser(userId);
+    await this.accrualService.runForUser(userId);
     const prepared = await this.processAndValidateRequest(userId, orgId, dto);
     await this.validateBalances(userId, prepared);
     const requestId = await this.prisma.$transaction(
@@ -931,6 +959,7 @@ export class LeaveRequestsService {
       });
     }
 
+    await this.accrualService.runForUser(userId);
     const prepared = await this.processAndValidateRequest(userId, orgId, dto);
     await this.validateOverlaps(
       this.prisma,
@@ -1337,6 +1366,7 @@ export class LeaveRequestsService {
     }
 
     const autoApprove = dto.autoApprove ?? true;
+    await this.accrualService.runForUser(targetUser.id);
     const prepared = await this.processAndValidateRequest(
       targetUser.id,
       orgId,
