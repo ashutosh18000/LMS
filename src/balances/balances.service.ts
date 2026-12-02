@@ -20,6 +20,13 @@ import { AdjustBalanceDto } from './dto/adjust-balance.dto';
 import { QueryBalancesDto } from './dto/query-balances.dto';
 import { PaginatedResult } from '../common/dto/pagination.dto';
 
+export const BALANCE_ELIGIBLE_ROLES: Role[] = [
+  Role.staff,
+  Role.manager,
+  Role.hr_admin,
+  Role.org_owner,
+];
+
 @Injectable()
 export class BalancesService {
   private readonly logger = new Logger(BalancesService.name);
@@ -53,7 +60,7 @@ export class BalancesService {
       where: {
         orgId,
         active: true,
-        role: { in: [Role.staff, Role.manager, Role.hr_admin, Role.org_owner] },
+        role: { in: BALANCE_ELIGIBLE_ROLES },
       },
       select: {
         id: true,
@@ -679,7 +686,7 @@ export class BalancesService {
       where: {
         orgId,
         active: true,
-        role: { in: [Role.staff, Role.manager, Role.hr_admin] },
+        role: { in: BALANCE_ELIGIBLE_ROLES },
       },
       select: { id: true, name: true },
     });
@@ -804,7 +811,7 @@ export class BalancesService {
       where: {
         orgId,
         active: true,
-        role: { in: [Role.staff, Role.manager, Role.hr_admin] },
+        role: { in: BALANCE_ELIGIBLE_ROLES },
       },
       select: { id: true, name: true },
     });
@@ -962,12 +969,7 @@ export class BalancesService {
       return;
     }
 
-    if (
-      user.role !== Role.staff &&
-      user.role !== Role.manager &&
-      user.role !== Role.hr_admin &&
-      user.role !== Role.org_owner
-    ) {
+    if (!BALANCE_ELIGIBLE_ROLES.includes(user.role)) {
       return;
     }
 
