@@ -42,10 +42,10 @@ export const ApplyLeavePage: React.FC = () => {
   } | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Fetch available active leave types
+  // Fetch available active leave types eligible for the caller
   const { data: leaveTypes = [], isLoading: isLoadingTypes } = useQuery<LeaveType[]>({
-    queryKey: ['leave-types-active'],
-    queryFn: () => apiRequest<LeaveType[]>('/leave-types'),
+    queryKey: ['leave-types-applicable-me'],
+    queryFn: () => apiRequest<LeaveType[]>('/leave-types', { params: { applicableToMe: true } }),
   });
 
   // Preview mutation (POST /leave-requests/preview)

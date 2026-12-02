@@ -44,10 +44,13 @@ export const ApplyOnBehalfPage: React.FC = () => {
     queryFn: () => apiRequest<{ items: User[] }>('/users?limit=100'),
   });
 
-  // Fetch leave types
+  // Fetch leave types (filtered for the selected target employee when chosen)
   const { data: leaveTypes = [] } = useQuery<LeaveType[]>({
-    queryKey: ['leave-types-active'],
-    queryFn: () => apiRequest<LeaveType[]>('/leave-types'),
+    queryKey: ['leave-types-for-user', targetUserId || 'all'],
+    queryFn: () =>
+      apiRequest<LeaveType[]>('/leave-types', {
+        params: targetUserId ? { forUserId: targetUserId } : undefined,
+      }),
   });
 
   const mutation = useMutation({
@@ -154,7 +157,10 @@ export const ApplyOnBehalfPage: React.FC = () => {
                 </label>
                 <SearchableSelect
                   value={targetUserId}
-                  onChange={setTargetUserId}
+                  onChange={(val) => {
+                    setTargetUserId(val);
+                    setSegments((prev) => prev.map((s) => ({ ...s, leaveTypeId: '' })));
+                  }}
                   placeholder="Select an employee"
                   emptyText="No employees found"
                   options={safeArray<User>(usersData?.items, 'onBehalfUsers').map((u) => ({

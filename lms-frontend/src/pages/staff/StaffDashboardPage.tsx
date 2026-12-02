@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { apiRequest } from '../../lib/api-client';
 import { useAuth } from '../../context/AuthContext';
 import type { DashboardMeResponse } from '../../types/api';
-import { formatCalendarDate, statusBadgeColor } from '../../lib/utils';
+import { formatCalendarDate, formatRoundedBalance, statusBadgeColor } from '../../lib/utils';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
@@ -115,23 +115,39 @@ export const StaffDashboardPage: React.FC = () => {
                 ) : (
                   <div className="pt-2">
                     <div className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                      {b.available}
+                      {formatRoundedBalance(b.available)}
                       <span className="text-xs font-normal text-slate-400 ml-1.5">days available</span>
                     </div>
                     <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 text-center text-xs text-slate-500">
                       <div>
-                        <span className="block text-[10px] uppercase text-slate-400">Allocated</span>
-                        <span className="font-semibold text-slate-700">{b.allocated}</span>
+                        <span className="block text-[10px] uppercase text-slate-400">
+                          {b.accrualMode === 'monthly' ? 'Accrued so far' : 'Allocated'}
+                        </span>
+                        <span className="font-semibold text-slate-700">
+                          {formatRoundedBalance(b.allocated)}
+                        </span>
                       </div>
                       <div>
                         <span className="block text-[10px] uppercase text-slate-400">Used</span>
-                        <span className="font-semibold text-slate-700">{b.used}</span>
+                        <span className="font-semibold text-slate-700">
+                          {formatRoundedBalance(b.used)}
+                        </span>
                       </div>
                       <div>
                         <span className="block text-[10px] uppercase text-slate-400">Pending</span>
-                        <span className="font-semibold text-amber-600">{b.pending}</span>
+                        <span className="font-semibold text-amber-600">
+                          {formatRoundedBalance(b.pending)}
+                        </span>
                       </div>
                     </div>
+                    {b.accrualMode === 'monthly' && (
+                      <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Yearly quota</span>
+                        <span className="font-semibold text-slate-700">
+                          {formatRoundedBalance(b.yearlyQuota)} days
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
