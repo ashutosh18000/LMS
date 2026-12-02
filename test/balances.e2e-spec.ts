@@ -884,6 +884,152 @@ describe('Balances Module E2E', () => {
       expect(previewAfter.status).toBe(200);
       expect(previewAfter.body.alreadyRun).toBe(true);
     });
+
+    it('includes org_owner (never root) in preview and run, enforces TO_YEAR_ALLOCATION_MISSING (409), and carries owner balance up to cap', async () => {
+      const { org, hrUser, token: hrToken } = await createOrgAndHrAdmin();
+      const { user: staff } = await createStaffAndToken(org.id);
+
+      const hash = await passwordService.hash('OwnerPass123!');
+      const owner = await prisma.user.create({
+        data: {
+          orgId: org.id,
+          email: 'owner.cf@acme.com',
+          name: 'Org Owner CF',
+          passwordHash: hash,
+          role: Role.org_owner,
+          mustChangePassword: false,
+          active: true,
+        },
+      });
+
+      // Platform root user must never appear in carry-forward
+      const rootUser = await prisma.user.create({
+        data: {
+          orgId: null,
+          email: 'root.cf@platform.com',
+          name: 'Platform Root',
+          passwordHash: hash,
+          role: Role.root,
+          mustChangePassword: false,
+          active: true,
+        },
+      });
+
+      const pl = await prisma.leaveType.create({
+        data: {
+          orgId: org.id,
+          name: 'Paid Leave',
+          paid: true,
+          deductsBalance: true,
+          daysPerYear: new Prisma.Decimal(15),
+          carryForwardMax: new Prisma.Decimal(5),
+          halfDayAllowed: true,
+          active: true,
+        },
+      });
+
+      // 2025 balance for owner: allocated=15, used=6, pending=0 -> available=9 (capped at 5)
+      await prisma.leaveBalance.create({
+        data: {
+          orgId: org.id,
+          userId: owner.id,
+          leaveTypeId: pl.id,
+          year: 2025,
+          allocated: new Prisma.Decimal(15),
+          used: new Prisma.Decimal(6),
+          pending: new Prisma.Decimal(0),
+        },
+      });
+
+      // Create 2026 allocations ONLY for hrUser and staff (missing for owner)
+      await prisma.leaveBalance.createMany({
+        data: [
+          {
+            orgId: org.id,
+            userId: hrUser.id,
+            leaveTypeId: pl.id,
+            year: 2026,
+            allocated: new Prisma.Decimal(15),
+            used: new Prisma.Decimal(0),
+            pending: new Prisma.Decimal(0),
+          },
+          {
+            orgId: org.id,
+            userId: staff.id,
+            leaveTypeId: pl.id,
+            year: 2026,
+            allocated: new Prisma.Decimal(15),
+            used: new Prisma.Decimal(0),
+            pending: new Prisma.Decimal(0),
+          },
+        ],
+      });
+
+      // Preview should include owner (with missing allocation reason) and never root
+      const previewMissing = await request(app.getHttpServer())
+        .post('/balances/carry-forward/preview')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ fromYear: 2025 });
+
+      expect(previewMissing.status).toBe(200);
+      const ownerPreviewItem = previewMissing.body.items.find(
+        (i: any) => i.userId === owner.id,
+      );
+      expect(ownerPreviewItem).toBeDefined();
+      expect(Number(ownerPreviewItem.available)).toBe(9);
+      expect(Number(ownerPreviewItem.carry)).toBe(5);
+      expect(ownerPreviewItem.skippedReason).toBe('toYear allocation missing');
+
+      const rootPreviewItem = previewMissing.body.items.find(
+        (i: any) => i.userId === rootUser.id,
+      );
+      expect(rootPreviewItem).toBeUndefined();
+
+      // Run when only owner is missing 2026 allocation -> MUST fail with 409 TO_YEAR_ALLOCATION_MISSING
+      const runMissing = await request(app.getHttpServer())
+        .post('/balances/carry-forward/run')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ fromYear: 2025 });
+
+      expect(runMissing.status).toBe(409);
+      expect(runMissing.body.code).toBe('TO_YEAR_ALLOCATION_MISSING');
+
+      // Allocate 2026 balances (allocates missing owner row using shared eligible roles)
+      const allocRes = await request(app.getHttpServer())
+        .post('/balances/allocate')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ year: 2026 });
+      expect(allocRes.status).toBe(200);
+      expect(allocRes.body.created).toBe(1); // Only owner was missing
+
+      // Run carry-forward now succeeds and carries owner's balance up to cap (5)
+      const runSuccess = await request(app.getHttpServer())
+        .post('/balances/carry-forward/run')
+        .set('Authorization', `Bearer ${hrToken}`)
+        .send({ fromYear: 2025 });
+
+      expect(runSuccess.status).toBe(200);
+      expect(runSuccess.body.totalRows).toBe(1);
+      expect(Number(runSuccess.body.totalDays)).toBe(5);
+
+      const owner2026 = await prisma.leaveBalance.findUnique({
+        where: {
+          userId_leaveTypeId_year: {
+            userId: owner.id,
+            leaveTypeId: pl.id,
+            year: 2026,
+          },
+        },
+      });
+      expect(Number(owner2026!.allocated)).toBe(20); // 15 + 5
+
+      const ownerAdj = await prisma.balanceAdjustment.findFirst({
+        where: { balanceId: owner2026!.id },
+      });
+      expect(ownerAdj).toBeDefined();
+      expect(Number(ownerAdj!.delta)).toBe(5);
+      expect(ownerAdj!.reason).toBe('Carry-forward from 2025');
+    });
   });
 
   // ===========================================================================
